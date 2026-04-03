@@ -1,0 +1,3650 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <title>Machado Prime — FPS de Corte</title>
+  <style>
+    :root {
+      --hud-bg: rgba(16, 24, 34, 0.7);
+      --hud-border: rgba(255,255,255,0.14);
+      --hud-shadow: 0 10px 35px rgba(0,0,0,0.25);
+      --text: #eff8ff;
+      --muted: rgba(239,248,255,0.72);
+      --good: #78ffb7;
+      --warn: #ffcc59;
+      --bad: #ff6d6d;
+      --accent: #8de1ff;
+      --accent-2: #67a7ff;
+      --wood: #c88848;
+      --stone: #aeb7c0;
+      --metal: #d7eefb;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+      --crosshair: rgba(255,255,255,0.75);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: linear-gradient(180deg, #92d7ff 0%, #d4f0ff 45%, #d9ebcf 100%);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--text);
+      touch-action: none;
+    }
+
+    body.mobile {
+      overscroll-behavior: none;
+    }
+
+    #gameContainer, canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    .topBar {
+      position: absolute;
+      top: calc(12px + var(--safe-top));
+      left: calc(12px + var(--safe-left));
+      right: calc(12px + var(--safe-right));
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: flex-start;
+    }
+
+    .panel {
+      background: linear-gradient(180deg, rgba(17,26,36,0.82), rgba(12,18,27,0.72));
+      border: 1px solid var(--hud-border);
+      border-radius: 18px;
+      box-shadow: var(--hud-shadow);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    #resourcesPanel {
+      display: flex;
+      gap: 10px;
+      padding: 10px;
+      min-width: min(58vw, 380px);
+      flex-wrap: wrap;
+      pointer-events: auto;
+    }
+
+    .resourceBadge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 92px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.08);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
+    }
+
+    .resourceIcon {
+      width: 28px;
+      height: 28px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      font-size: 16px;
+      font-weight: 700;
+      flex: 0 0 auto;
+    }
+
+    .resourceBadge[data-type="wood"] .resourceIcon {
+      background: linear-gradient(180deg, #e8b06c, #97653c);
+    }
+    .resourceBadge[data-type="stone"] .resourceIcon {
+      background: linear-gradient(180deg, #d3d9dd, #74808c);
+    }
+    .resourceBadge[data-type="metal"] .resourceIcon {
+      background: linear-gradient(180deg, #f8ffff, #7b9aa8);
+      color: #1d3543;
+    }
+    .resourceBadge[data-type="herb"] .resourceIcon {
+      background: linear-gradient(180deg, #c8ff9d, #3b8c45);
+      color: #143018;
+    }
+    .resourceBadge[data-type="crystal"] .resourceIcon {
+      background: linear-gradient(180deg, #e5d8ff, #6c79ff);
+      color: #0f1239;
+    }
+
+    .resourceLabel {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    .resourceValue {
+      font-size: 18px;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    #centerPanel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      flex: 1;
+      min-width: 180px;
+    }
+
+    #staminaBox {
+      padding: 10px 14px;
+      min-width: min(38vw, 320px);
+      pointer-events: auto;
+    }
+
+    .smallLabel {
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    #staminaTrack {
+      height: 15px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.08);
+      overflow: hidden;
+      box-shadow: inset 0 1px 4px rgba(0,0,0,0.24);
+    }
+
+    #staminaFill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #ffd46c, #9effd1 58%, #7cc6ff 100%);
+      border-radius: inherit;
+      transition: width 0.12s linear, filter 0.2s ease;
+      box-shadow: 0 0 16px rgba(140,220,255,0.35);
+    }
+
+    #rightPanel {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      align-items: stretch;
+      pointer-events: auto;
+    }
+
+    button, .hintBox {
+      border: 1px solid rgba(255,255,255,0.12);
+      background: linear-gradient(180deg, rgba(255,255,255,0.09), rgba(255,255,255,0.03));
+      color: var(--text);
+      border-radius: 14px;
+      font: inherit;
+      box-shadow: var(--hud-shadow);
+    }
+
+    button {
+      cursor: pointer;
+      padding: 11px 14px;
+      pointer-events: auto;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+
+    button:hover { filter: brightness(1.06); }
+    button:active { transform: translateY(1px) scale(0.99); }
+
+    #scoreBox, #desktopHint {
+      padding: 12px 14px;
+      font-size: 14px;
+      line-height: 1.3;
+    }
+
+    #desktopHint {
+      color: var(--muted);
+      max-width: 300px;
+    }
+
+    #crosshair {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 22px;
+      height: 22px;
+      margin-left: -11px;
+      margin-top: -11px;
+      border-radius: 50%;
+      border: 2px solid var(--crosshair);
+      box-shadow: 0 0 0 2px rgba(0,0,0,0.15), 0 0 18px rgba(255,255,255,0.15);
+      transition: transform 0.1s ease, border-color 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+      background: rgba(255,255,255,0.02);
+    }
+
+    #crosshair::after {
+      content: "";
+      position: absolute;
+      inset: 7px;
+      border-radius: 999px;
+      background: var(--crosshair);
+      opacity: 0.85;
+    }
+
+    .targeting {
+      --crosshair: rgba(126,255,191,0.95);
+      transform: scale(1.12);
+    }
+
+    .exhausted {
+      --crosshair: rgba(255,114,114,0.95);
+    }
+
+    #mobileControls {
+      position: absolute;
+      inset: 0;
+      display: none;
+      pointer-events: none;
+    }
+
+    body.mobile #mobileControls { display: block; }
+    body.mobile #desktopHint { display: none; }
+
+    #joystickZone {
+      position: absolute;
+      left: calc(12px + var(--safe-left));
+      bottom: calc(14px + var(--safe-bottom));
+      width: min(36vw, 180px);
+      height: min(36vw, 180px);
+      pointer-events: auto;
+      touch-action: none;
+    }
+
+    .joyBase, .joyThumb {
+      position: absolute;
+      border-radius: 50%;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+
+    .joyBase {
+      width: 120px;
+      height: 120px;
+      background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.18), rgba(255,255,255,0.05) 60%, rgba(255,255,255,0.03));
+      border: 1px solid rgba(255,255,255,0.14);
+      box-shadow: inset 0 8px 18px rgba(255,255,255,0.05), 0 10px 22px rgba(0,0,0,0.18);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .joyThumb {
+      width: 58px;
+      height: 58px;
+      background: linear-gradient(180deg, rgba(141,225,255,0.75), rgba(93,145,245,0.44));
+      border: 1px solid rgba(255,255,255,0.18);
+      box-shadow: 0 8px 16px rgba(0,0,0,0.2);
+      transition: transform 0.06s ease;
+    }
+
+    #actionButton {
+      position: absolute;
+      right: calc(16px + var(--safe-right));
+      bottom: calc(16px + var(--safe-bottom));
+      width: min(24vw, 110px);
+      height: min(24vw, 110px);
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      pointer-events: auto;
+      font-size: clamp(28px, 8vw, 42px);
+      background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.2), rgba(255,255,255,0.09) 40%, rgba(41,55,91,0.6));
+      border: 1px solid rgba(255,255,255,0.16);
+      box-shadow: 0 12px 28px rgba(0,0,0,0.25), inset 0 2px 10px rgba(255,255,255,0.08);
+      user-select: none;
+      touch-action: manipulation;
+    }
+
+    #actionButton:active,
+    #actionButton.active { transform: scale(0.96); }
+
+    #touchLookHint {
+      position: absolute;
+      right: calc(16px + var(--safe-right));
+      bottom: calc(136px + var(--safe-bottom));
+      padding: 10px 12px;
+      max-width: min(44vw, 230px);
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.35;
+      pointer-events: none;
+    }
+
+    #instructionsModal,
+    #rotateHint,
+    #toastLayer {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+    }
+
+    #instructionsModal,
+    #rotateHint {
+      display: none;
+      place-items: center;
+      background: rgba(4, 7, 12, 0.45);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      padding: 20px;
+    }
+
+    #instructionsModal.open,
+    #rotateHint.open { display: grid; }
+
+    .modalCard {
+      width: min(94vw, 560px);
+      max-height: 84vh;
+      overflow: auto;
+      padding: 22px;
+      background: linear-gradient(180deg, rgba(15,24,36,0.94), rgba(10,15,23,0.94));
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 24px;
+      box-shadow: 0 22px 60px rgba(0,0,0,0.36);
+    }
+
+    .modalCard h2 {
+      margin: 0 0 12px;
+      font-size: clamp(22px, 4vw, 30px);
+    }
+
+    .modalCard p,
+    .modalCard li {
+      color: var(--muted);
+      line-height: 1.55;
+      font-size: 15px;
+    }
+
+    .modalCard ul {
+      margin: 0 0 16px 18px;
+      padding: 0;
+    }
+
+    .modalActions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+    }
+
+    #toastLayer {
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .toast {
+      position: absolute;
+      left: 50%;
+      bottom: calc(140px + var(--safe-bottom));
+      transform: translateX(-50%);
+      padding: 12px 16px;
+      border-radius: 999px;
+      background: rgba(15, 24, 34, 0.82);
+      border: 1px solid rgba(255,255,255,0.11);
+      box-shadow: 0 14px 28px rgba(0,0,0,0.3);
+      color: var(--text);
+      font-weight: 700;
+      opacity: 0;
+      animation: toastInOut 2.2s ease forwards;
+    }
+
+    .collectOrb {
+      position: fixed;
+      width: 16px;
+      height: 16px;
+      border-radius: 999px;
+      box-shadow: 0 0 12px currentColor;
+      z-index: 40;
+      pointer-events: none;
+      will-change: transform, left, top, opacity;
+    }
+
+    @keyframes toastInOut {
+      0% { opacity: 0; transform: translateX(-50%) translateY(8px); }
+      10%, 75% { opacity: 1; transform: translateX(-50%) translateY(0); }
+      100% { opacity: 0; transform: translateX(-50%) translateY(-8px); }
+    }
+
+
+    #statusStrip {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 8px 12px;
+      pointer-events: auto;
+      width: min(40vw, 340px);
+      justify-content: center;
+    }
+
+    .statusChip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 11px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.08);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 700;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.05);
+      white-space: nowrap;
+    }
+
+    .statusDot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #ffe27a;
+      box-shadow: 0 0 12px currentColor;
+      color: #ffe27a;
+      flex: 0 0 auto;
+    }
+
+    .secondaryButton {
+      background: linear-gradient(180deg, rgba(132, 166, 255, 0.14), rgba(67, 98, 186, 0.1));
+    }
+
+
+    #mainMenu {
+      position: fixed;
+      inset: 0;
+      z-index: 32;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 22px;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(111, 200, 255, 0.16), transparent 36%),
+        radial-gradient(circle at 80% 25%, rgba(133, 255, 199, 0.12), transparent 30%),
+        linear-gradient(180deg, rgba(3,7,11,0.58), rgba(4,8,14,0.8));
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+
+    #mainMenu.open {
+      display: flex;
+    }
+
+    .menuShell {
+      width: min(980px, 96vw);
+      border-radius: 28px;
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.12);
+      background:
+        linear-gradient(135deg, rgba(16,27,39,0.96), rgba(8,14,22,0.94)),
+        radial-gradient(circle at top right, rgba(123,198,255,0.15), transparent 36%);
+      box-shadow: 0 26px 80px rgba(0,0,0,0.42);
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      min-height: min(76vh, 680px);
+    }
+
+    .menuHero {
+      padding: 28px;
+      border-right: 1px solid rgba(255,255,255,0.08);
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      background:
+        radial-gradient(circle at 18% 18%, rgba(122, 203, 255, 0.16), transparent 28%),
+        linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.01));
+    }
+
+    .menuEyebrow {
+      display: inline-flex;
+      width: fit-content;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.08);
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      font-weight: 800;
+    }
+
+    .menuHero h1 {
+      margin: 0;
+      font-size: clamp(38px, 7vw, 64px);
+      line-height: 0.96;
+      letter-spacing: -0.04em;
+    }
+
+    .menuHero p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.6;
+      font-size: 15px;
+      max-width: 56ch;
+    }
+
+    .menuFeatureGrid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 8px;
+    }
+
+    .menuFeatureCard {
+      padding: 14px;
+      border-radius: 18px;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: rgba(255,255,255,0.045);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.04);
+    }
+
+    .menuFeatureCard strong {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 14px;
+    }
+
+    .menuFeatureCard span {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .menuSidebar {
+      padding: 28px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      justify-content: center;
+    }
+
+    .menuSidebar h3 {
+      margin: 0 0 4px;
+      font-size: 18px;
+    }
+
+    .menuSidebar p {
+      margin: 0 0 8px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .primaryButton {
+      background: linear-gradient(180deg, rgba(117, 244, 187, 0.3), rgba(64, 160, 110, 0.18));
+      border-color: rgba(117, 244, 187, 0.28);
+    }
+
+    .menuStats {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 4px;
+    }
+
+    .menuStat {
+      padding: 12px;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: rgba(255,255,255,0.04);
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .menuStat strong {
+      display: block;
+      color: var(--text);
+      font-size: 18px;
+      margin-top: 2px;
+    }
+
+    .legendList {
+      display: grid;
+      gap: 10px;
+      margin-top: 6px;
+    }
+
+    .legendItem {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 15px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.06);
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .legendSwatch {
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      flex: 0 0 auto;
+      box-shadow: 0 0 0 1px rgba(255,255,255,0.1), 0 0 12px rgba(255,255,255,0.08);
+    }
+
+    #zoneText {
+      max-width: 160px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #inventoryModal {
+      position: fixed;
+      inset: 0;
+      z-index: 31;
+      display: none;
+      place-items: center;
+      background: rgba(4, 8, 14, 0.54);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      padding: 20px;
+    }
+
+    #inventoryModal.open {
+      display: grid;
+    }
+
+    .inventoryShell {
+      width: min(1100px, 96vw);
+      max-height: min(86vh, 900px);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      border-radius: 26px;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: linear-gradient(180deg, rgba(15,24,36,0.96), rgba(10,16,24,0.96));
+      box-shadow: 0 28px 70px rgba(0,0,0,0.42);
+    }
+
+    .inventoryHeader {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 18px 20px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      background: linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.01));
+    }
+
+    .inventoryTitleWrap h2 {
+      margin: 0;
+      font-size: clamp(22px, 4vw, 30px);
+    }
+
+    .inventoryTitleWrap p {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    .inventoryContent {
+      display: grid;
+      grid-template-columns: 1.15fr 1.2fr 0.95fr;
+      gap: 16px;
+      padding: 18px;
+      overflow: auto;
+    }
+
+    .inventoryColumn {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .sectionCard {
+      background: linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.03));
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 20px;
+      padding: 14px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.04);
+    }
+
+    .sectionTitle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .inventoryGrid,
+    .axeCollection,
+    .recipeList {
+      display: grid;
+      gap: 10px;
+    }
+
+    .inventoryGrid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .axeCollection,
+    .recipeList {
+      grid-template-columns: 1fr;
+    }
+
+    .inventoryItem,
+    .axeCard,
+    .recipeCard {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px;
+      border-radius: 18px;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.03));
+      box-shadow: 0 14px 24px rgba(0,0,0,0.16);
+    }
+
+    .inventoryItem.draggableItem,
+    .axeCard.draggableItem {
+      cursor: grab;
+      touch-action: none;
+    }
+
+    .inventoryItem.draggableItem:active,
+    .axeCard.draggableItem:active {
+      cursor: grabbing;
+    }
+
+    .inventoryItem.disabled,
+    .axeCard.locked {
+      opacity: 0.45;
+      filter: grayscale(0.2);
+    }
+
+    .itemIcon {
+      width: 46px;
+      height: 46px;
+      border-radius: 16px;
+      display: grid;
+      place-items: center;
+      font-size: 24px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.1);
+      flex: 0 0 auto;
+    }
+
+    .itemMeta {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .itemName {
+      font-size: 15px;
+      font-weight: 800;
+      line-height: 1.15;
+      margin-bottom: 4px;
+    }
+
+    .itemSub,
+    .recipeStats,
+    .recipeNeeds,
+    .inventoryHintText,
+    .craftFeedback,
+    .equipHint {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .itemCount {
+      font-size: 26px;
+      font-weight: 900;
+      line-height: 1;
+      margin-left: auto;
+      padding-left: 8px;
+    }
+
+    .inventoryItem[data-type="wood"] .itemIcon { background: linear-gradient(180deg, #e8b06c, #8f5e36); }
+    .inventoryItem[data-type="stone"] .itemIcon { background: linear-gradient(180deg, #dce3e8, #697580); color: #10202f; }
+    .inventoryItem[data-type="metal"] .itemIcon { background: linear-gradient(180deg, #fbffff, #85a7b9); color: #17303e; }
+    .inventoryItem[data-type="herb"] .itemIcon { background: linear-gradient(180deg, #dfffa9, #3f8f49); color: #15331b; }
+    .inventoryItem[data-type="crystal"] .itemIcon { background: linear-gradient(180deg, #efe7ff, #6e7fff); color: #171538; }
+
+    .tierPill,
+    .miniPill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 9px;
+      border-radius: 999px;
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      font-weight: 800;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: rgba(255,255,255,0.05);
+      color: var(--text);
+    }
+
+    .recipeCard {
+      align-items: flex-start;
+      flex-direction: column;
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .recipeCard.selected {
+      border-color: rgba(140,225,255,0.65);
+      box-shadow: 0 0 0 1px rgba(140,225,255,0.28), 0 16px 28px rgba(0,0,0,0.2);
+      transform: translateY(-1px);
+    }
+
+    .recipeCard .recipeTop,
+    .axeCard .recipeTop {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .recipeStats strong,
+    .equipStats strong {
+      color: var(--text);
+    }
+
+    .craftBoard {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .craftSlots {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 10px;
+    }
+
+    .craftSlot,
+    .equipSlot {
+      position: relative;
+      min-height: 118px;
+      padding: 12px;
+      border-radius: 18px;
+      border: 1px dashed rgba(255,255,255,0.18);
+      background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.015));
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      color: var(--text);
+      transition: border-color 0.12s ease, transform 0.12s ease, background 0.12s ease;
+    }
+
+    .craftSlot.drop-ready,
+    .equipSlot.drop-ready {
+      border-color: rgba(129,255,190,0.9);
+      background: linear-gradient(180deg, rgba(129,255,190,0.12), rgba(255,255,255,0.05));
+      transform: translateY(-1px);
+    }
+
+    .craftSlot.filled {
+      border-style: solid;
+    }
+
+    .craftSlot .slotValue,
+    .equipSlot .slotValue {
+      font-size: 24px;
+      font-weight: 900;
+      line-height: 1;
+    }
+
+    .craftSlot small,
+    .equipSlot small {
+      color: var(--muted);
+      line-height: 1.35;
+      font-size: 11px;
+    }
+
+    .recipeProgress {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+      gap: 8px;
+    }
+
+    .needPill {
+      padding: 8px 10px;
+      border-radius: 14px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .needPill.done {
+      color: var(--good);
+      border-color: rgba(120,255,183,0.38);
+      background: rgba(120,255,183,0.1);
+    }
+
+    #craftButton {
+      padding: 14px 16px;
+      border-radius: 16px;
+      font-size: 15px;
+      font-weight: 800;
+      background: linear-gradient(180deg, rgba(123, 218, 255, 0.24), rgba(84, 115, 255, 0.18));
+    }
+
+    #craftButton:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      filter: grayscale(0.15);
+    }
+
+    .inlineActions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .equipSlot {
+      min-height: 156px;
+      align-items: stretch;
+      justify-content: center;
+    }
+
+    .equipSlot .equipCardInner {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .equipStats {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.5;
+      margin-top: 8px;
+    }
+
+    .dragGhost {
+      position: fixed;
+      left: 0;
+      top: 0;
+      transform: translate(-50%, -50%);
+      z-index: 50;
+      pointer-events: none;
+      display: none;
+      min-width: 150px;
+      max-width: 220px;
+      padding: 12px 14px;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: linear-gradient(180deg, rgba(18,29,43,0.94), rgba(11,18,27,0.94));
+      box-shadow: 0 18px 30px rgba(0,0,0,0.34);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 800;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    .inventoryFooterNote {
+      margin-top: auto;
+      padding-top: 4px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+
+    @media (max-width: 720px) {
+      .topBar {
+        gap: 8px;
+        align-items: stretch;
+      }
+      #resourcesPanel {
+        min-width: 0;
+        gap: 8px;
+        padding: 8px;
+      }
+      .resourceBadge {
+        min-width: 84px;
+        padding: 8px 10px;
+      }
+      #staminaBox {
+        min-width: 0;
+        width: min(42vw, 220px);
+        padding: 8px 12px;
+      }
+      #scoreBox, #desktopHint, button {
+        font-size: 12px;
+      }
+      #touchLookHint {
+        font-size: 11px;
+        max-width: 180px;
+      }
+    }
+
+    @media (max-width: 420px), (max-height: 450px) {
+      .resourceLabel,
+      .smallLabel { font-size: 10px; }
+      .resourceValue { font-size: 16px; }
+      .joyBase { width: 100px; height: 100px; }
+      .joyThumb { width: 50px; height: 50px; }
+      #actionButton { width: 86px; height: 86px; }
+      #touchLookHint { bottom: calc(108px + var(--safe-bottom)); }
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.183.2/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.183.2/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="gameContainer"></div>
+
+  <div id="hud">
+    <div class="topBar">
+      <div id="resourcesPanel" class="panel">
+        <div class="resourceBadge" data-type="wood" id="woodBadge">
+          <div class="resourceIcon">🪵</div>
+          <div>
+            <span class="resourceLabel">Madeira</span>
+            <div class="resourceValue" id="woodCount">0</div>
+          </div>
+        </div>
+        <div class="resourceBadge" data-type="stone" id="stoneBadge">
+          <div class="resourceIcon">🪨</div>
+          <div>
+            <span class="resourceLabel">Pedra</span>
+            <div class="resourceValue" id="stoneCount">0</div>
+          </div>
+        </div>
+        <div class="resourceBadge" data-type="metal" id="metalBadge">
+          <div class="resourceIcon">⛓️</div>
+          <div>
+            <span class="resourceLabel">Metal</span>
+            <div class="resourceValue" id="metalCount">0</div>
+          </div>
+        </div>
+        <div class="resourceBadge" data-type="herb" id="herbBadge">
+          <div class="resourceIcon">🌿</div>
+          <div>
+            <span class="resourceLabel">Ervas</span>
+            <div class="resourceValue" id="herbCount">0</div>
+          </div>
+        </div>
+        <div class="resourceBadge" data-type="crystal" id="crystalBadge">
+          <div class="resourceIcon">💎</div>
+          <div>
+            <span class="resourceLabel">Cristal</span>
+            <div class="resourceValue" id="crystalCount">0</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="centerPanel">
+        <div id="staminaBox" class="panel">
+          <div class="smallLabel">
+            <span>Stamina</span>
+            <span id="staminaText">100%</span>
+          </div>
+          <div id="staminaTrack"><div id="staminaFill"></div></div>
+        </div>
+        <div id="statusStrip" class="panel">
+          <div class="statusChip"><span class="statusDot" id="dayDot"></span><span id="dayPhaseText">Dia</span></div>
+          <div class="statusChip"><span>🧭</span><span id="zoneText">Clareira Central</span></div>
+          <div class="statusChip"><span>🪓</span><span id="equippedAxeMini">Machado Inicial</span></div>
+        </div>
+      </div>
+
+      <div id="rightPanel">
+        <div id="scoreBox" class="panel">Cortes: <strong id="cutCount">0</strong><br><span style="color:var(--muted)">Clique para capturar o mouse</span></div>
+        <button id="inventoryButton" class="secondaryButton">Inventário & Craft</button>
+        <button id="menuButton" class="secondaryButton">Menu</button>
+        <button id="instructionsButton">Instruções</button>
+        <div id="desktopHint" class="panel">WASD move • Mouse olha • Clique esquerdo golpeia • Tecla I abre o inventário.</div>
+      </div>
+    </div>
+
+    <div id="crosshair"></div>
+
+    <div id="mobileControls">
+      <div id="joystickZone">
+        <div class="joyBase"></div>
+        <div class="joyThumb"></div>
+      </div>
+      <div id="actionButton" aria-label="Golpear com machado">🪓</div>
+      <div id="touchLookHint" class="panel">Arraste a metade direita para olhar ao redor.</div>
+    </div>
+  </div>
+
+
+  <div id="mainMenu" class="open">
+    <div class="menuShell">
+      <section class="menuHero">
+        <div class="menuEyebrow">mundo expandido • craft profundo</div>
+        <h1>Machado Prime<br>Frontier</h1>
+        <p>Você nasce no centro do mapa e avança para biomas mais perigosos. Quanto mais perto das bordas, mais grossas e resistentes ficam as ervas, mais ricos ficam os minérios e melhores se tornam os machados que você consegue forjar.</p>
+        <div class="menuFeatureGrid">
+          <div class="menuFeatureCard">
+            <strong>Mapa vivo</strong>
+            <span>Vale central, colinas gramadas, florestas densas e bordas montanhosas com iluminação de dia e noite.</span>
+          </div>
+          <div class="menuFeatureCard">
+            <strong>Progressão natural</strong>
+            <span>Ervas iniciais são finas e suaves; na fronteira elas ficam grossas, altas e raras, exigindo machados melhores.</span>
+          </div>
+          <div class="menuFeatureCard">
+            <strong>Novos machados</strong>
+            <span>Reforçado, Aço, Caçador, Rúnico e Eclipse, cada um com visual e eficiência diferentes.</span>
+          </div>
+          <div class="menuFeatureCard">
+            <strong>Inventário limpo</strong>
+            <span>Interface melhor organizada, arraste direto para a bancada e equipe pelo próprio painel.</span>
+          </div>
+        </div>
+      </section>
+      <aside class="menuSidebar">
+        <h3>Escolha seu ritmo</h3>
+        <p>Explore perto do centro para recursos básicos. Siga para a fronteira para ervas espessas e cristais raros.</p>
+        <button id="playButton" class="primaryButton">Jogar agora</button>
+        <button id="menuInventoryButton" class="secondaryButton">Abrir inventário</button>
+        <button id="menuInstructionsButton">Ver instruções</button>
+        <div class="menuStats">
+          <div class="menuStat">Raio do mapa<strong>grande</strong></div>
+          <div class="menuStat">Biomas<strong>4 zonas</strong></div>
+          <div class="menuStat">Novos recursos<strong>ervas + cristal</strong></div>
+          <div class="menuStat">Machados<strong>6 estilos</strong></div>
+        </div>
+        <div class="legendList">
+          <div class="legendItem"><span class="legendSwatch" style="background:#b9ff95"></span>centro: plantas jovens e materiais fáceis</div>
+          <div class="legendItem"><span class="legendSwatch" style="background:#8ddf63"></span>meio: ervas robustas e depósitos melhores</div>
+          <div class="legendItem"><span class="legendSwatch" style="background:#6a78ff"></span>borda: cristais e vegetação antiga</div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <div id="instructionsModal">
+    <div class="modalCard">
+      <h2>Machado Prime Frontier</h2>
+      <p>Agora o mundo é maior, com vale central, florestas, montanhas nas bordas e uma progressão mais clara de recursos. Perto do centro você encontra materiais simples; longe dele surgem ervas mais grossas, cristais e receitas avançadas.</p>
+      <ul>
+        <li><strong>Madeira</strong>, <strong>pedra</strong>, <strong>metal</strong>, <strong>ervas</strong> e <strong>cristais</strong> entram no craft.</li>
+        <li>As ervas mudam de visual por região: finas na área inicial e mais espessas e raras perto da fronteira.</li>
+        <li>Abra o <strong>inventário</strong> para arrastar recursos para a bancada e forjar machados melhores.</li>
+        <li>Você pode arrastar um machado liberado até o slot de equipamento para equipá-lo.</li>
+        <li>O mundo tem <strong>ciclo de dia e noite</strong>, alterando luz, névoa, céu e a força da sua luz auxiliar.</li>
+        <li>Desktop: WASD + mouse + clique esquerdo + tecla I.</li>
+        <li>Mobile: joystick virtual à esquerda, arraste à direita para olhar, botão de machado para atacar.</li>
+      </ul>
+      <div class="modalActions">
+        <button id="closeInstructions">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="inventoryModal">
+    <div class="inventoryShell">
+      <div class="inventoryHeader">
+        <div class="inventoryTitleWrap">
+          <h2>Arsenal & Mochila</h2>
+          <p>Organize os recursos, arraste para a bancada e desbloqueie machados com visuais e desempenho cada vez mais avançados.</p>
+        </div>
+        <div class="modalActions" style="margin-top:0">
+          <button id="closeInventory">Fechar</button>
+        </div>
+      </div>
+
+      <div class="inventoryContent">
+        <section class="inventoryColumn">
+          <div class="sectionCard">
+            <div class="sectionTitle"><span>Mochila</span><span class="miniPill">Arrastável</span></div>
+            <div id="inventoryGrid" class="inventoryGrid"></div>
+            <div class="inventoryFooterNote">Dica: perto do centro surgem ervas jovens; nas bordas elas ficam mais grossas e rendem mais na coleta.</div>
+          </div>
+        </section>
+
+        <section class="inventoryColumn">
+          <div class="sectionCard">
+            <div class="sectionTitle"><span>Receitas de machado</span><span id="selectedRecipeTier" class="miniPill">Raro</span></div>
+            <div id="recipeList" class="recipeList"></div>
+          </div>
+          <div class="sectionCard craftBoard">
+            <div class="sectionTitle"><span>Bancada de craft</span><span class="miniPill">Drag & Drop</span></div>
+            <div class="craftSlots">
+              <button class="craftSlot" data-type="wood" type="button">
+                <span>🪵 Madeira</span>
+                <span class="slotValue" id="benchWood">0</span>
+                <small>Toque/click para devolver 1 unidade</small>
+              </button>
+              <button class="craftSlot" data-type="stone" type="button">
+                <span>🪨 Pedra</span>
+                <span class="slotValue" id="benchStone">0</span>
+                <small>Toque/click para devolver 1 unidade</small>
+              </button>
+              <button class="craftSlot" data-type="metal" type="button">
+                <span>⛓️ Metal</span>
+                <span class="slotValue" id="benchMetal">0</span>
+                <small>Toque/click para devolver 1 unidade</small>
+              </button>
+              <button class="craftSlot" data-type="herb" type="button">
+                <span>🌿 Ervas</span>
+                <span class="slotValue" id="benchHerb">0</span>
+                <small>Toque/click para devolver 1 unidade</small>
+              </button>
+              <button class="craftSlot" data-type="crystal" type="button">
+                <span>💎 Cristal</span>
+                <span class="slotValue" id="benchCrystal">0</span>
+                <small>Toque/click para devolver 1 unidade</small>
+              </button>
+            </div>
+            <div id="recipeProgress" class="recipeProgress"></div>
+            <div class="inlineActions">
+              <button id="craftButton" type="button">Forjar machado</button>
+              <button id="clearCraftButton" class="secondaryButton" type="button">Limpar bancada</button>
+            </div>
+            <div id="craftFeedback" class="craftFeedback">Selecione uma receita, arraste os materiais certos para a bancada e forje um novo machado.</div>
+          </div>
+        </section>
+
+        <section class="inventoryColumn">
+          <div class="sectionCard">
+            <div class="sectionTitle"><span>Equipamento ativo</span><span class="miniPill">Equipe por arraste</span></div>
+            <div id="equipSlot" class="equipSlot"></div>
+          </div>
+          <div class="sectionCard">
+            <div class="sectionTitle"><span>Machados liberados</span><span class="miniPill">Coleção</span></div>
+            <div id="axeCollection" class="axeCollection"></div>
+            <div class="inventoryFooterNote">Os upgrades mudam stamina, velocidade e dano do golpe.</div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <div id="dragGhost" class="dragGhost"></div>
+
+  <div id="rotateHint">
+    <div class="modalCard">
+      <h2>Melhor em paisagem</h2>
+      <p>O jogo funciona em qualquer orientação, mas a experiência fica melhor com o aparelho em landscape.</p>
+      <div class="modalActions">
+        <button id="closeRotateHint">Continuar assim mesmo</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastLayer"></div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+    import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+
+    (() => {
+      const isTouch = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0 || 'ontouchstart' in window;
+      if (isTouch) document.body.classList.add('mobile');
+
+      const ui = {
+        woodCount: document.getElementById('woodCount'),
+        stoneCount: document.getElementById('stoneCount'),
+        metalCount: document.getElementById('metalCount'),
+        herbCount: document.getElementById('herbCount'),
+        crystalCount: document.getElementById('crystalCount'),
+        cutCount: document.getElementById('cutCount'),
+        staminaFill: document.getElementById('staminaFill'),
+        staminaText: document.getElementById('staminaText'),
+        crosshair: document.getElementById('crosshair'),
+        scoreBox: document.getElementById('scoreBox'),
+        instructionsButton: document.getElementById('instructionsButton'),
+        inventoryButton: document.getElementById('inventoryButton'),
+        menuButton: document.getElementById('menuButton'),
+        mainMenu: document.getElementById('mainMenu'),
+        playButton: document.getElementById('playButton'),
+        menuInventoryButton: document.getElementById('menuInventoryButton'),
+        menuInstructionsButton: document.getElementById('menuInstructionsButton'),
+        instructionsModal: document.getElementById('instructionsModal'),
+        inventoryModal: document.getElementById('inventoryModal'),
+        closeInstructions: document.getElementById('closeInstructions'),
+        closeInventory: document.getElementById('closeInventory'),
+        rotateHint: document.getElementById('rotateHint'),
+        closeRotateHint: document.getElementById('closeRotateHint'),
+        toastLayer: document.getElementById('toastLayer'),
+        woodBadge: document.getElementById('woodBadge'),
+        stoneBadge: document.getElementById('stoneBadge'),
+        metalBadge: document.getElementById('metalBadge'),
+        herbBadge: document.getElementById('herbBadge'),
+        crystalBadge: document.getElementById('crystalBadge'),
+        actionButton: document.getElementById('actionButton'),
+        joystickZone: document.getElementById('joystickZone'),
+        joyBase: document.querySelector('.joyBase'),
+        joyThumb: document.querySelector('.joyThumb'),
+        desktopHint: document.getElementById('desktopHint'),
+        dayPhaseText: document.getElementById('dayPhaseText'),
+        dayDot: document.getElementById('dayDot'),
+        zoneText: document.getElementById('zoneText'),
+        equippedAxeMini: document.getElementById('equippedAxeMini'),
+        inventoryGrid: document.getElementById('inventoryGrid'),
+        recipeList: document.getElementById('recipeList'),
+        benchWood: document.getElementById('benchWood'),
+        benchStone: document.getElementById('benchStone'),
+        benchMetal: document.getElementById('benchMetal'),
+        benchHerb: document.getElementById('benchHerb'),
+        benchCrystal: document.getElementById('benchCrystal'),
+        recipeProgress: document.getElementById('recipeProgress'),
+        craftButton: document.getElementById('craftButton'),
+        clearCraftButton: document.getElementById('clearCraftButton'),
+        craftFeedback: document.getElementById('craftFeedback'),
+        selectedRecipeTier: document.getElementById('selectedRecipeTier'),
+        equipSlot: document.getElementById('equipSlot'),
+        axeCollection: document.getElementById('axeCollection'),
+        dragGhost: document.getElementById('dragGhost')
+      };
+
+      const gameContainer = document.getElementById('gameContainer');
+
+      const state = {
+        resources: { wood: 0, stone: 0, metal: 0, herb: 0, crystal: 0 },
+        cuts: 0,
+        stamina: 100,
+        staminaMax: 100,
+        staminaCost: 24,
+        staminaRegen: 17,
+        exhaustedUntil: 0,
+        worldSize: 118,
+        playerRadius: 0.88,
+        interactDistance: 4.35,
+        activeTarget: null,
+        cuttables: [],
+        obstacles: [],
+        debris: [],
+        fragments: [],
+        grassTufts: [],
+        resourceId: 0,
+        frameCounter: 0,
+        fpsWindow: [],
+        fpsElapsed: 0,
+        perfReduced: false,
+        lastRespawnCheck: 0,
+        ambientStarted: false,
+        overlayDismissed: false,
+        saveDebounce: 0,
+        dayClock: 0.18,
+        dayCycleDuration: 210,
+        craftedAxes: { basic: true, reinforced: false, steel: false, hunter: false, runic: false, eclipse: false },
+        equippedAxe: 'basic',
+        selectedRecipe: 'reinforced',
+        craftingBench: { wood: 0, stone: 0, metal: 0, herb: 0, crystal: 0 },
+        currentDamage: 1,
+        currentHarvestBonus: 0,
+        currentReachBonus: 0,
+        currentZone: 'Clareira Central',
+        dragState: { active: false, pointerId: null, kind: null, id: null, label: '', source: null, dropEl: null },
+      };
+
+      const controlsInput = {
+        forward: false,
+        backward: false,
+        left: false,
+        right: false,
+        touchLookId: null,
+        lookActive: false,
+        lastX: 0,
+        lastY: 0,
+        moveVec: new THREE.Vector2(),
+        joyActive: false,
+        joyVector: new THREE.Vector2(),
+      };
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 180);
+      camera.position.set(0, 1.72, 14);
+      camera.rotation.order = 'YXZ';
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouch ? 1.5 : 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.05;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      gameContainer.appendChild(renderer.domElement);
+
+      const controls = new PointerLockControls(camera, document.body);
+      controls.pointerSpeed = 0.95;
+      controls.maxPolarAngle = Math.PI * 0.92;
+      controls.minPolarAngle = Math.PI * 0.1;
+
+      const clock = new THREE.Clock();
+      const raycaster = new THREE.Raycaster();
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      scene.fog = new THREE.FogExp2(0xbddfff, 0.011);
+
+      const tempVecA = new THREE.Vector3();
+      const tempVecB = new THREE.Vector3();
+      const tempVecC = new THREE.Vector3();
+      const screenVec = new THREE.Vector3();
+      const clockTime = () => performance.now();
+      const pendingRespawns = [];
+
+      const audio = {
+        ctx: null,
+        master: null,
+        ambientGain: null,
+        noiseBuffer: null,
+      };
+
+      const materials = {};
+      const textures = {};
+      const shared = {};
+
+      const axe = {
+        group: new THREE.Group(),
+        handle: null,
+        blade: null,
+        accent: null,
+        swingTime: 0,
+        swingDuration: 0.18,
+        swinging: false,
+        recover: 0,
+        hitWindow: false,
+        basePosition: new THREE.Vector3(0.54, -0.48, -0.78),
+        baseRotation: new THREE.Euler(0.18, 0.3, -0.88),
+      };
+
+      const axeDefs = {
+        basic: {
+          id: 'basic',
+          name: 'Machado Inicial',
+          tier: 'Comum',
+          damage: 1,
+          staminaCost: 24,
+          swingDuration: 0.18,
+          glow: 0.12,
+          glowColor: 0x7ddcff,
+          bladeColor: 0xf0fbff,
+          handleColor: 0x704623,
+          accentColor: 0x7ddcff,
+          bladeScale: 1,
+          headStretch: [1, 1, 1],
+          harvestBonus: 0,
+          reachBonus: 0,
+          recipe: null,
+          description: 'Equilíbrio honesto para iniciar a jornada pelo vale.',
+          style: 'starter'
+        },
+        reinforced: {
+          id: 'reinforced',
+          name: 'Machado Reforçado',
+          tier: 'Raro',
+          damage: 1,
+          staminaCost: 19,
+          swingDuration: 0.16,
+          glow: 0.2,
+          glowColor: 0x90ffe2,
+          bladeColor: 0xf6ffff,
+          handleColor: 0x7a4d23,
+          accentColor: 0x73ffd6,
+          bladeScale: 1.08,
+          headStretch: [1.08, 1.05, 1],
+          harvestBonus: 0,
+          reachBonus: 0,
+          recipe: { wood: 6, stone: 4, metal: 0, herb: 0, crystal: 0 },
+          description: 'Cabeça mais larga e mais estável para o começo do progresso.',
+          style: 'reinforced'
+        },
+        steel: {
+          id: 'steel',
+          name: 'Machado de Aço',
+          tier: 'Épico',
+          damage: 2,
+          staminaCost: 15,
+          swingDuration: 0.145,
+          glow: 0.28,
+          glowColor: 0x7bbcff,
+          bladeColor: 0xeef9ff,
+          handleColor: 0x56341b,
+          accentColor: 0x87bfff,
+          bladeScale: 1.14,
+          headStretch: [1.16, 1.04, 1],
+          harvestBonus: 0,
+          reachBonus: 0.1,
+          recipe: { wood: 8, stone: 6, metal: 4, herb: 0, crystal: 0 },
+          description: 'Mais dano, mais velocidade e um brilho frio na lâmina.',
+          style: 'steel'
+        },
+        hunter: {
+          id: 'hunter',
+          name: 'Machado do Caçador',
+          tier: 'Heroico',
+          damage: 2,
+          staminaCost: 13,
+          swingDuration: 0.132,
+          glow: 0.26,
+          glowColor: 0x8cff9d,
+          bladeColor: 0xf5fff4,
+          handleColor: 0x5d3314,
+          accentColor: 0x91ff93,
+          bladeScale: 1.16,
+          headStretch: [1.22, 0.98, 1],
+          harvestBonus: 1,
+          reachBonus: 0.12,
+          recipe: { wood: 10, stone: 4, metal: 4, herb: 4, crystal: 0 },
+          description: 'Feito para colher vegetação espessa e responder rápido.',
+          style: 'hunter'
+        },
+        runic: {
+          id: 'runic',
+          name: 'Machado Rúnico',
+          tier: 'Mítico',
+          damage: 3,
+          staminaCost: 11,
+          swingDuration: 0.122,
+          glow: 0.34,
+          glowColor: 0xb5a3ff,
+          bladeColor: 0xf3edff,
+          handleColor: 0x4b2a42,
+          accentColor: 0xb8a4ff,
+          bladeScale: 1.2,
+          headStretch: [1.24, 1.1, 1],
+          harvestBonus: 1,
+          reachBonus: 0.16,
+          recipe: { wood: 12, stone: 8, metal: 8, herb: 6, crystal: 3 },
+          description: 'Entalhes brilhantes e energia suficiente para a fronteira do mapa.',
+          style: 'runic'
+        },
+        eclipse: {
+          id: 'eclipse',
+          name: 'Machado Eclipse',
+          tier: 'Lendário',
+          damage: 4,
+          staminaCost: 9,
+          swingDuration: 0.112,
+          glow: 0.42,
+          glowColor: 0x86d8ff,
+          bladeColor: 0xf7fbff,
+          handleColor: 0x23182f,
+          accentColor: 0x84d3ff,
+          bladeScale: 1.28,
+          headStretch: [1.3, 1.12, 1],
+          harvestBonus: 2,
+          reachBonus: 0.22,
+          recipe: { wood: 14, stone: 10, metal: 12, herb: 12, crystal: 8 },
+          description: 'O topo da progressão: alcance maior, dano alto e coleta superior.',
+          style: 'eclipse'
+        },
+      };
+
+      const resourceDefs = {
+        wood: { id: 'wood', name: 'Madeira', icon: '🪵', rewardLabel: 'madeira', hud: 'wood' },
+        stone: { id: 'stone', name: 'Pedra', icon: '🪨', rewardLabel: 'pedra', hud: 'stone' },
+        metal: { id: 'metal', name: 'Metal', icon: '⛓️', rewardLabel: 'metal', hud: 'metal' },
+        herb: { id: 'herb', name: 'Ervas', icon: '🌿', rewardLabel: 'ervas', hud: 'herb' },
+        crystal: { id: 'crystal', name: 'Cristal', icon: '💎', rewardLabel: 'cristal', hud: 'crystal' },
+      };
+
+      const craftResourceTypes = ['wood', 'stone', 'metal', 'herb', 'crystal'];
+      const craftableAxeIds = ['reinforced', 'steel', 'hunter', 'runic', 'eclipse'];
+
+      const herbTierDefs = [
+        { key: 'young', name: 'Erva Jovem', color: 0x83db62, height: 0.95, radius: 0.78, health: 2, reward: 1, thick: 1 },
+        { key: 'wild', name: 'Erva Selvagem', color: 0x61bb52, height: 1.2, radius: 0.86, health: 4, reward: 2, thick: 1.18 },
+        { key: 'thorn', name: 'Erva Espessa', color: 0x47a045, height: 1.45, radius: 0.96, health: 6, reward: 3, thick: 1.38 },
+        { key: 'ancient', name: 'Erva Ancestral', color: 0x2f7d41, height: 1.82, radius: 1.08, health: 8, reward: 4, thick: 1.62 },
+      ];
+
+      const zoneDefs = [
+        { key: 'center', name: 'Clareira Central', min: 0, max: 28 },
+        { key: 'grove', name: 'Bosque Vivo', min: 28, max: 58 },
+        { key: 'highlands', name: 'Terras Altas', min: 58, max: 86 },
+        { key: 'frontier', name: 'Fronteira Selvagem', min: 86, max: Infinity },
+      ];
+
+      const cycleColors = {
+        dayTop: new THREE.Color(0x79cfff),
+        dayHorizon: new THREE.Color(0xd8f4ff),
+        dayBottom: new THREE.Color(0xe6f7ff),
+        nightTop: new THREE.Color(0x061425),
+        nightHorizon: new THREE.Color(0x28456c),
+        nightBottom: new THREE.Color(0x0f2238),
+        fogDay: new THREE.Color(0xbddfff),
+        fogNight: new THREE.Color(0x0e1d33),
+      };
+
+      init();
+
+      async function init() {
+        createLights();
+        createSky();
+        await createProceduralAssets();
+        createWorld();
+        createAxe();
+        attachInput();
+        setupInventoryInteractions();
+        restoreProgress();
+        applyEquippedAxe();
+        renderInventory();
+        updateHUD();
+        updateOrientationHint();
+        animate();
+      }
+
+      function createLights() {
+        const hemi = new THREE.AmbientLight(0xffffff, 0.74);
+        scene.add(hemi);
+        state.hemi = hemi;
+
+        const sun = new THREE.DirectionalLight(0xfff0cc, 1.55);
+        sun.position.set(24, 34, 16);
+        sun.castShadow = true;
+        sun.shadow.mapSize.set(isTouch ? 1024 : 2048, isTouch ? 1024 : 2048);
+        sun.shadow.bias = -0.00035;
+        sun.shadow.normalBias = 0.03;
+        sun.shadow.camera.near = 1;
+        sun.shadow.camera.far = 100;
+        sun.shadow.camera.left = -28;
+        sun.shadow.camera.right = 28;
+        sun.shadow.camera.top = 28;
+        sun.shadow.camera.bottom = -28;
+        scene.add(sun);
+        sun.target.position.set(0, 0, 0);
+        scene.add(sun.target);
+        state.sun = sun;
+
+        const playerLight = new THREE.PointLight(0xffd880, 0.65, 12, 2);
+        playerLight.position.set(0.35, -0.05, -0.4);
+        playerLight.castShadow = !isTouch;
+        playerLight.shadow.mapSize.set(512, 512);
+        camera.add(playerLight);
+        scene.add(camera);
+        state.playerLight = playerLight;
+      }
+
+
+      function createSky() {
+        const skyGeo = new THREE.SphereGeometry(120, 32, 24);
+        const skyMat = new THREE.ShaderMaterial({
+          side: THREE.BackSide,
+          uniforms: {
+            topColor: { value: cycleColors.dayTop.clone() },
+            horizonColor: { value: cycleColors.dayHorizon.clone() },
+            bottomColor: { value: cycleColors.dayBottom.clone() },
+          },
+          vertexShader: `
+            varying vec3 vWorldPosition;
+            void main() {
+              vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+              vWorldPosition = worldPosition.xyz;
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+          `,
+          fragmentShader: `
+            varying vec3 vWorldPosition;
+            uniform vec3 topColor;
+            uniform vec3 horizonColor;
+            uniform vec3 bottomColor;
+            void main() {
+              float h = normalize(vWorldPosition).y * 0.5 + 0.5;
+              vec3 color = mix(bottomColor, horizonColor, smoothstep(0.0, 0.45, h));
+              color = mix(color, topColor, smoothstep(0.45, 1.0, h));
+              gl_FragColor = vec4(color, 1.0);
+            }
+          `,
+          depthWrite: false,
+        });
+        const sky = new THREE.Mesh(skyGeo, skyMat);
+        scene.add(sky);
+        state.sky = sky;
+        state.skyUniforms = skyMat.uniforms;
+
+        const cloudTexture = createCloudTexture();
+        state.clouds = [];
+        for (let i = 0; i < 12; i++) {
+          const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTexture, transparent: true, depthWrite: false, opacity: 0.75 }));
+          const angle = (i / 12) * Math.PI * 2;
+          const dist = 44 + Math.random() * 10;
+          sprite.position.set(Math.cos(angle) * dist, 14 + Math.random() * 6, Math.sin(angle) * dist);
+          const size = 9 + Math.random() * 8;
+          sprite.scale.set(size * 1.8, size, 1);
+          scene.add(sprite);
+          state.clouds.push(sprite);
+        }
+
+        const starCount = 380;
+        const positions = new Float32Array(starCount * 3);
+        for (let i = 0; i < starCount; i++) {
+          const radius = 88 + Math.random() * 22;
+          const theta = Math.random() * Math.PI * 2;
+          const phi = Math.random() * Math.PI * 0.46;
+          positions[i * 3] = Math.cos(theta) * Math.sin(phi) * radius;
+          positions[i * 3 + 1] = Math.cos(phi) * radius + 18;
+          positions[i * 3 + 2] = Math.sin(theta) * Math.sin(phi) * radius;
+        }
+        const starGeo = new THREE.BufferGeometry();
+        starGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.8, transparent: true, opacity: 0, depthWrite: false });
+        const stars = new THREE.Points(starGeo, starMat);
+        scene.add(stars);
+        state.stars = stars;
+      }
+
+      async function createProceduralAssets() {
+        const loader = new THREE.TextureLoader();
+
+        const barkDataUrl = makeCanvasTextureURL(512, 512, (ctx, w, h) => {
+          const g = ctx.createLinearGradient(0, 0, 0, h);
+          g.addColorStop(0, '#734b2d');
+          g.addColorStop(1, '#4c2d18');
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, w, h);
+          for (let i = 0; i < 1300; i++) {
+            const x = Math.random() * w;
+            const y = Math.random() * h;
+            const alpha = 0.08 + Math.random() * 0.14;
+            ctx.fillStyle = `rgba(255, 211, 163, ${alpha})`;
+            ctx.fillRect(x, y, 2 + Math.random() * 4, 14 + Math.random() * 44);
+            ctx.fillStyle = `rgba(33, 14, 5, ${alpha * 0.8})`;
+            ctx.fillRect(x + 1, y + 2, 1 + Math.random() * 2, 8 + Math.random() * 18);
+          }
+        });
+
+        const woodTopDataUrl = makeCanvasTextureURL(512, 512, (ctx, w, h) => {
+          ctx.fillStyle = '#c08a4e';
+          ctx.fillRect(0, 0, w, h);
+          const cx = w / 2, cy = h / 2;
+          for (let i = 0; i < 18; i++) {
+            ctx.beginPath();
+            ctx.strokeStyle = `rgba(98, 58, 26, ${0.08 + i * 0.018})`;
+            ctx.lineWidth = 3 + (i % 3);
+            ctx.ellipse(cx + Math.sin(i) * 5, cy + Math.cos(i) * 4, 30 + i * 11, 26 + i * 11, Math.random(), 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          for (let i = 0; i < 240; i++) {
+            ctx.fillStyle = `rgba(255,255,255,${Math.random() * 0.08})`;
+            ctx.fillRect(Math.random() * w, Math.random() * h, 1, 1);
+          }
+        });
+
+        const grassDataUrl = makeCanvasTextureURL(512, 512, (ctx, w, h) => {
+          const g = ctx.createLinearGradient(0, 0, 0, h);
+          g.addColorStop(0, '#74c15f');
+          g.addColorStop(1, '#4b9347');
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, w, h);
+          for (let i = 0; i < 2800; i++) {
+            ctx.strokeStyle = `rgba(${50 + Math.random() * 40}, ${110 + Math.random() * 90}, ${40 + Math.random() * 40}, ${0.14 + Math.random() * 0.25})`;
+            ctx.lineWidth = 1;
+            const x = Math.random() * w;
+            const y = Math.random() * h;
+            ctx.beginPath();
+            ctx.moveTo(x, y + 4);
+            ctx.lineTo(x + (Math.random() - 0.5) * 3, y - 4 - Math.random() * 6);
+            ctx.stroke();
+          }
+          ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+          for (let i = 0; i <= w; i += 32) {
+            ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, h); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(w, i); ctx.stroke();
+          }
+        });
+
+        const stoneDataUrl = makeCanvasTextureURL(512, 512, (ctx, w, h) => {
+          ctx.fillStyle = '#7e878e';
+          ctx.fillRect(0, 0, w, h);
+          for (let i = 0; i < 2400; i++) {
+            const c = 100 + Math.random() * 120;
+            ctx.fillStyle = `rgba(${c}, ${c}, ${c + Math.random() * 20}, ${0.12 + Math.random() * 0.28})`;
+            const s = 1 + Math.random() * 4;
+            ctx.fillRect(Math.random() * w, Math.random() * h, s, s);
+          }
+          for (let i = 0; i < 320; i++) {
+            ctx.strokeStyle = `rgba(55,65,72,${0.12 + Math.random() * 0.12})`;
+            ctx.lineWidth = 1 + Math.random() * 2;
+            ctx.beginPath();
+            ctx.moveTo(Math.random() * w, Math.random() * h);
+            ctx.lineTo(Math.random() * w, Math.random() * h);
+            ctx.stroke();
+          }
+        });
+
+        const metalDataUrl = makeCanvasTextureURL(512, 512, (ctx, w, h) => {
+          const g = ctx.createLinearGradient(0, 0, w, h);
+          g.addColorStop(0, '#f6feff');
+          g.addColorStop(0.2, '#a3c0cd');
+          g.addColorStop(0.5, '#f9ffff');
+          g.addColorStop(0.8, '#6c8897');
+          g.addColorStop(1, '#e4f2f6');
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, w, h);
+          for (let i = 0; i < 90; i++) {
+            ctx.fillStyle = `rgba(255,255,255,${0.06 + Math.random() * 0.18})`;
+            ctx.fillRect(Math.random() * w, 0, 1 + Math.random() * 4, h);
+          }
+          for (let i = 0; i < 600; i++) {
+            ctx.fillStyle = `rgba(255,255,255,${Math.random() * 0.4})`;
+            ctx.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 1 + Math.random() * 2);
+          }
+        });
+
+        textures.bark = await loadTextureWithFallback(loader, barkDataUrl, createSolidTexture('#6b4226'));
+        textures.woodTop = await loadTextureWithFallback(loader, woodTopDataUrl, createSolidTexture('#b5844d'));
+        textures.grass = await loadTextureWithFallback(loader, grassDataUrl, createSolidTexture('#5d9f56'));
+        textures.stone = await loadTextureWithFallback(loader, stoneDataUrl, createSolidTexture('#8a9399'));
+        textures.metal = await loadTextureWithFallback(loader, metalDataUrl, createSolidTexture('#c7dde8'));
+
+        [textures.bark, textures.woodTop, textures.grass, textures.stone, textures.metal].forEach((tex) => {
+          tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+          tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy?.() || 4);
+        });
+
+        textures.bark.repeat.set(1, 2.5);
+        textures.grass.repeat.set(24, 24);
+        textures.stone.repeat.set(1.6, 1.6);
+        textures.metal.repeat.set(1, 1.8);
+
+        materials.ground = new THREE.MeshStandardMaterial({ map: textures.grass, roughness: 0.95, metalness: 0.02, color: 0xf2fff0 });
+        materials.woodSide = new THREE.MeshStandardMaterial({ map: textures.bark, roughness: 0.88, metalness: 0.02, color: 0xf5efe7 });
+        materials.woodTop = new THREE.MeshStandardMaterial({ map: textures.woodTop, roughness: 0.9, metalness: 0.02, color: 0xfff0d8 });
+        materials.leaves = new THREE.MeshStandardMaterial({ color: 0x4caf62, roughness: 0.88, transparent: true, opacity: 0.9 });
+        materials.stone = new THREE.MeshStandardMaterial({ map: textures.stone, roughness: 0.97, metalness: 0.02, color: 0xdbe1e5 });
+        materials.metal = new THREE.MeshStandardMaterial({ map: textures.metal, roughness: 0.2, metalness: 0.95, envMapIntensity: 1.35, color: 0xf2f9ff });
+        materials.axeHandle = new THREE.MeshStandardMaterial({ color: 0x704623, roughness: 0.9, metalness: 0.02 });
+        materials.axeBlade = new THREE.MeshStandardMaterial({ color: 0xf0fbff, metalness: 0.96, roughness: 0.18, envMapIntensity: 1.8, emissive: 0x7ddcff, emissiveIntensity: 0.04 });
+        materials.decoTrunk = materials.woodSide.clone();
+        materials.decoLeaves = materials.leaves.clone();
+        materials.rubble = new THREE.MeshStandardMaterial({ color: 0x84796f, roughness: 0.9 });
+        materials.herbStem = new THREE.MeshStandardMaterial({ color: 0x3d7c38, roughness: 0.88 });
+        materials.herbLeaf = new THREE.MeshStandardMaterial({ color: 0x68d15a, roughness: 0.8, emissive: 0x153218, emissiveIntensity: 0.06 });
+        materials.crystal = new THREE.MeshStandardMaterial({ color: 0xcdd7ff, roughness: 0.08, metalness: 0.22, transparent: true, opacity: 0.96, emissive: 0x5e73ff, emissiveIntensity: 0.18 });
+
+        shared.treeTrunkGeo = new THREE.CylinderGeometry(0.58, 0.72, 3.2, 14, 1, false);
+        shared.treeLeavesGeo = new THREE.SphereGeometry(1.45, 10, 10);
+        shared.stoneGeo = new THREE.DodecahedronGeometry(1.05, 0);
+        shared.metalGeo = new THREE.CylinderGeometry(0.95, 1.1, 1.15, 18, 1);
+        shared.crystalGeo = new THREE.OctahedronGeometry(0.62, 0);
+        shared.herbStemGeo = new THREE.CylinderGeometry(0.05, 0.07, 1.0, 6, 1);
+        shared.herbLeafGeo = new THREE.ConeGeometry(0.18, 0.58, 6, 1);
+        shared.groundGeo = new THREE.PlaneGeometry(state.worldSize * 2.55, state.worldSize * 2.55, 120, 120);
+        shared.hitParticleGeo = new THREE.BoxGeometry(0.07, 0.07, 0.07);
+        shared.fragmentGeo = new THREE.BoxGeometry(0.34, 0.24, 0.28);
+        shared.stumpGeo = new THREE.CylinderGeometry(0.66, 0.74, 0.58, 12, 1);
+      }
+
+      function createWorld() {
+        createTerrain();
+        createCenterCamp();
+        createDecorScenery();
+        spawnInitialResources();
+        const startY = getTerrainHeight(0, 14) + 1.72;
+        camera.position.set(0, startY, 14);
+      }
+
+      function createTerrain() {
+        const geometry = shared.groundGeo.clone();
+        geometry.rotateX(-Math.PI / 2);
+        const positions = geometry.attributes.position;
+        const colors = [];
+        const color = new THREE.Color();
+        for (let i = 0; i < positions.count; i++) {
+          const x = positions.getX(i);
+          const z = positions.getZ(i);
+          const y = getTerrainHeight(x, z);
+          positions.setY(i, y);
+          color.copy(getTerrainColor(x, z, y));
+          colors.push(color.r, color.g, color.b);
+        }
+        geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+        geometry.computeVertexNormals();
+        materials.ground.vertexColors = true;
+        const ground = new THREE.Mesh(geometry, materials.ground);
+        ground.receiveShadow = true;
+        ground.castShadow = false;
+        ground.frustumCulled = true;
+        scene.add(ground);
+        state.terrain = ground;
+
+        const ringGeo = new THREE.RingGeometry(state.worldSize * 0.82, state.worldSize * 0.98, 96);
+        const ringMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.05, side: THREE.DoubleSide });
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = getTerrainHeight(0, 0) + 0.25;
+        scene.add(ring);
+        state.centerRing = ring;
+      }
+
+      function getTerrainHeight(x, z) {
+        const r = Math.hypot(x, z);
+        const lowFreq = Math.sin(x * 0.045) * 2.4 + Math.cos(z * 0.042) * 2.1;
+        const midFreq = Math.sin((x + z) * 0.03) * 1.8 + Math.cos((x - z) * 0.027) * 1.6;
+        const detail = Math.sin(x * 0.14) * Math.cos(z * 0.12) * 0.8;
+        const valley = -Math.max(0, 1 - r / 28) * 3.2;
+        const edge = THREE.MathUtils.smoothstep(r, 56, state.worldSize + 10);
+        const mountains = edge * edge * 22 + Math.sin(r * 0.17) * edge * 2.4;
+        return lowFreq * 0.42 + midFreq * 0.55 + detail + valley + mountains;
+      }
+
+      function getTerrainColor(x, z, y = getTerrainHeight(x, z)) {
+        const r = Math.hypot(x, z);
+        const zone = getZoneInfo(r);
+        const c = new THREE.Color();
+        if (r > 90) c.set(0x6f7b72);
+        else if (zone.key === 'highlands') c.set(0x7ca36a);
+        else if (zone.key === 'grove') c.set(0x6cab63);
+        else c.set(0x7ec36f);
+        if (y > 8) c.lerp(new THREE.Color(0x909a8b), Math.min(0.7, (y - 8) / 18));
+        if (r < 22) c.lerp(new THREE.Color(0xb4cb84), 0.18);
+        return c;
+      }
+
+      function getZoneInfo(distance) {
+        return zoneDefs.find((zone) => distance >= zone.min && distance < zone.max) || zoneDefs[zoneDefs.length - 1];
+      }
+
+      function createCenterCamp() {
+        const ring = new THREE.Group();
+        const stones = 10;
+        for (let i = 0; i < stones; i++) {
+          const rock = new THREE.Mesh(shared.stoneGeo, materials.stone);
+          const angle = (i / stones) * Math.PI * 2;
+          const rad = 5.8 + Math.sin(i * 1.7) * 0.4;
+          const x = Math.cos(angle) * rad;
+          const z = Math.sin(angle) * rad;
+          const y = getTerrainHeight(x, z) + 0.65;
+          rock.position.set(x, y, z);
+          rock.scale.set(0.4, 0.28, 0.36);
+          rock.castShadow = true;
+          rock.receiveShadow = true;
+          ring.add(rock);
+          state.obstacles.push({ position: new THREE.Vector3(x, y, z), radius: 0.72, isStatic: true });
+        }
+        const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 2.6, 8), materials.axeHandle.clone());
+        beacon.position.set(0, getTerrainHeight(0, 0) + 1.3, 0);
+        beacon.castShadow = true;
+        const top = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 10), new THREE.MeshStandardMaterial({ color: 0xa8ebff, emissive: 0x7edcff, emissiveIntensity: 0.7 }));
+        top.position.y = 1.46;
+        beacon.add(top);
+        ring.add(beacon);
+        scene.add(ring);
+        state.centerCamp = ring;
+      }
+
+      function createDecorScenery() {
+        const matrix = new THREE.Matrix4();
+        const quat = new THREE.Quaternion();
+        const scale = new THREE.Vector3();
+
+        const treeCount = isTouch ? 70 : 110;
+        const trunkInst = new THREE.InstancedMesh(shared.treeTrunkGeo, materials.decoTrunk, treeCount);
+        const leavesInst = new THREE.InstancedMesh(shared.treeLeavesGeo, materials.decoLeaves, treeCount);
+        trunkInst.castShadow = true; trunkInst.receiveShadow = true;
+        leavesInst.castShadow = true; leavesInst.receiveShadow = true;
+        for (let i = 0; i < treeCount; i++) {
+          const pos = randomPosition(10, { minRing: 18, maxRing: state.worldSize - 10, forestBias: true });
+          const zone = getZoneInfo(Math.hypot(pos.x, pos.z));
+          const s = (zone.key === 'frontier' ? 1.18 : zone.key === 'highlands' ? 1.02 : 0.86) + Math.random() * 0.55;
+          const groundY = getTerrainHeight(pos.x, pos.z);
+          matrix.compose(new THREE.Vector3(pos.x, groundY + 1.6 * s, pos.z), quat, scale.set(s, s, s));
+          trunkInst.setMatrixAt(i, matrix);
+          matrix.compose(new THREE.Vector3(pos.x, groundY + 3.4 * s, pos.z), quat, scale.set(s * 1.08, s * 0.94, s * 1.08));
+          leavesInst.setMatrixAt(i, matrix);
+          state.obstacles.push({ position: new THREE.Vector3(pos.x, groundY, pos.z), radius: 1.2 * s, isStatic: true });
+        }
+        scene.add(trunkInst, leavesInst);
+
+        const rockCount = isTouch ? 36 : 56;
+        const rockInst = new THREE.InstancedMesh(shared.stoneGeo, materials.stone, rockCount);
+        rockInst.castShadow = true; rockInst.receiveShadow = true;
+        for (let i = 0; i < rockCount; i++) {
+          const pos = randomPosition(8, { minRing: 16, maxRing: state.worldSize - 8, edgeBias: true });
+          const s = 0.5 + Math.random() * 1.25;
+          const groundY = getTerrainHeight(pos.x, pos.z);
+          quat.setFromEuler(new THREE.Euler(Math.random() * 0.3, Math.random() * Math.PI, Math.random() * 0.3));
+          matrix.compose(new THREE.Vector3(pos.x, groundY + 0.55 * s, pos.z), quat, scale.set(s, s * (0.7 + Math.random() * 0.45), s));
+          rockInst.setMatrixAt(i, matrix);
+          state.obstacles.push({ position: new THREE.Vector3(pos.x, groundY, pos.z), radius: 0.95 * s, isStatic: true });
+        }
+        scene.add(rockInst);
+
+        const grassCount = isTouch ? 120 : 200;
+        for (let i = 0; i < grassCount; i++) {
+          const pos = randomPosition(6, { minRing: 6, maxRing: state.worldSize - 6 });
+          const y = getTerrainHeight(pos.x, pos.z) + 0.08;
+          const tuft = new THREE.Group();
+          for (let j = 0; j < 3; j++) {
+            const blade = new THREE.Mesh(shared.herbLeafGeo, materials.herbLeaf.clone());
+            blade.scale.setScalar(0.55 + Math.random() * 0.5);
+            blade.rotation.z = (Math.random() - 0.5) * 0.4;
+            blade.rotation.y = (j / 3) * Math.PI * 2 + Math.random() * 0.4;
+            blade.position.set((Math.random() - 0.5) * 0.18, 0.25 + Math.random() * 0.25, (Math.random() - 0.5) * 0.18);
+            tuft.add(blade);
+          }
+          tuft.position.set(pos.x, y, pos.z);
+          scene.add(tuft);
+          state.grassTufts.push({ group: tuft, sway: Math.random() * Math.PI * 2 });
+        }
+      }
+
+      function spawnInitialResources() {
+        const centerY = getTerrainHeight(0, 0);
+        const initial = [
+          ['wood', new THREE.Vector3(-8, centerY, -6)],
+          ['wood', new THREE.Vector3(8, centerY, -8)],
+          ['wood', new THREE.Vector3(-10, centerY, 6)],
+          ['stone', new THREE.Vector3(12, centerY, 5)],
+          ['stone', new THREE.Vector3(-13, centerY, 3)],
+          ['metal', new THREE.Vector3(16, centerY, -3)],
+          ['herb', new THREE.Vector3(4, centerY, 11)],
+          ['herb', new THREE.Vector3(-5, centerY, 13)],
+          ['herb', new THREE.Vector3(9, centerY, 14)],
+        ];
+        initial.forEach(([type, pos]) => spawnCuttable(type, pos));
+        ['wood','wood','wood','wood','wood','stone','stone','stone','metal','metal','herb','herb','herb','herb','herb','herb','herb','crystal','crystal'].forEach((type) => spawnCuttable(type));
+      }
+
+      function chooseSpawnSettings(type) {
+        if (type === 'crystal') return { minRing: 64, maxRing: state.worldSize - 8, edgeBias: true };
+        if (type === 'metal') return { minRing: 34, maxRing: state.worldSize - 10, edgeBias: true };
+        if (type === 'stone') return { minRing: 18, maxRing: state.worldSize - 10, edgeBias: true };
+        if (type === 'herb') return { minRing: 8, maxRing: state.worldSize - 8 };
+        return { minRing: 12, maxRing: state.worldSize - 10, forestBias: true };
+      }
+
+      function spawnCuttable(type, forcedPos = null) {
+        if (state.cuttables.length >= 42) return null;
+        const pos = forcedPos ? forcedPos.clone() : randomPosition(12, chooseSpawnSettings(type));
+        pos.y = getTerrainHeight(pos.x, pos.z);
+        const item = buildResource(type, pos);
+        item.group.position.set(pos.x, pos.y, pos.z);
+        item.baseY = item.group.position.y;
+        scene.add(item.group);
+        state.cuttables.push(item);
+        return item;
+      }
+
+      function buildResource(type, pos) {
+        const group = new THREE.Group();
+        group.userData.type = 'resource';
+        group.userData.resource = null;
+        let colliderRadius = 1.2;
+        let health = 3;
+        let reward = 1;
+        let collectType = type;
+        let color = 0xc88848;
+        let label = resourceDefs[type]?.name || type;
+        let hitMesh;
+        let outline = null;
+        const dist = Math.hypot(pos.x, pos.z);
+        const zone = getZoneInfo(dist);
+
+        if (type === 'wood') {
+          const trunk = new THREE.Mesh(shared.treeTrunkGeo, [materials.woodSide, materials.woodTop, materials.woodTop]);
+          const youngFactor = zone.key === 'center' ? 0.85 : zone.key === 'frontier' ? 1.15 : 1;
+          trunk.scale.setScalar(youngFactor);
+          trunk.position.y = 1.6 * youngFactor;
+          trunk.castShadow = true;
+          trunk.receiveShadow = true;
+          trunk.userData.isHitMesh = true;
+          group.add(trunk);
+
+          const canopy = new THREE.Mesh(shared.treeLeavesGeo, materials.leaves);
+          canopy.scale.setScalar(youngFactor * (zone.key === 'frontier' ? 1.08 : 1));
+          canopy.position.y = 3.75 * youngFactor;
+          canopy.castShadow = true;
+          canopy.receiveShadow = true;
+          group.add(canopy);
+
+          outline = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.CylinderGeometry(0.64 * youngFactor, 0.78 * youngFactor, 3.3 * youngFactor, 12)), new THREE.LineBasicMaterial({ color: 0xaef6ff, transparent: true, opacity: 0.82 }));
+          outline.position.y = 1.6 * youngFactor;
+          outline.visible = false;
+          group.add(outline);
+
+          hitMesh = trunk;
+          colliderRadius = 1.05 * youngFactor;
+          health = zone.key === 'center' ? 3 : zone.key === 'grove' ? 4 : zone.key === 'highlands' ? 5 : 6;
+          reward = zone.key === 'frontier' ? 3 : 2;
+          color = 0xd18a49;
+          label = zone.key === 'center' ? 'Árvore Jovem' : zone.key === 'frontier' ? 'Árvore Anciã' : 'Árvore';
+        } else if (type === 'stone') {
+          const stone = new THREE.Mesh(shared.stoneGeo, materials.stone.clone());
+          const scaleMix = zone.key === 'frontier' ? 1.22 : zone.key === 'highlands' ? 1.08 : 0.96;
+          stone.material.color.offsetHSL(0, 0, zone.key === 'frontier' ? -0.12 : -0.04);
+          stone.position.y = 0.95 * scaleMix;
+          stone.scale.set(1.12 * scaleMix, 0.92 * scaleMix, 1.0 * scaleMix);
+          stone.castShadow = true;
+          stone.receiveShadow = true;
+          stone.userData.isHitMesh = true;
+          group.add(stone);
+          hitMesh = stone;
+          colliderRadius = 1.25 * scaleMix;
+          health = zone.key === 'center' ? 5 : zone.key === 'grove' ? 6 : zone.key === 'highlands' ? 7 : 8;
+          reward = zone.key === 'frontier' ? 3 : 2;
+          color = 0xcfd6dd;
+          label = zone.key === 'frontier' ? 'Rocha Densa' : 'Rocha';
+        } else if (type === 'metal') {
+          const metal = new THREE.Mesh(shared.metalGeo, materials.metal.clone());
+          const rich = zone.key === 'frontier' || zone.key === 'highlands';
+          metal.scale.setScalar(rich ? 1.14 : 1);
+          metal.position.y = 0.58 * (rich ? 1.14 : 1);
+          metal.castShadow = true;
+          metal.receiveShadow = true;
+          metal.userData.isHitMesh = true;
+          group.add(metal);
+
+          const glint = new THREE.Mesh(new THREE.TorusGeometry(0.74 * (rich ? 1.12 : 1), 0.04, 8, 22), new THREE.MeshBasicMaterial({ color: rich ? 0x9cdfff : 0xffffff, transparent: true, opacity: 0.28 }));
+          glint.rotation.x = Math.PI / 2;
+          glint.position.y = 1.08 * (rich ? 1.12 : 1);
+          group.add(glint);
+
+          hitMesh = metal;
+          colliderRadius = 1.22 * (rich ? 1.08 : 1);
+          health = rich ? 11 : 9;
+          reward = rich ? 2 : 1;
+          color = 0xe3fbff;
+          label = rich ? 'Veio Rico de Metal' : 'Veio de Metal';
+        } else if (type === 'crystal') {
+          const crystalGroup = new THREE.Group();
+          const clusterCount = 4 + Math.floor(Math.random() * 3);
+          for (let i = 0; i < clusterCount; i++) {
+            const c = new THREE.Mesh(shared.crystalGeo, materials.crystal.clone());
+            c.material.color.offsetHSL((Math.random() - 0.5) * 0.04, 0, Math.random() * 0.08);
+            c.scale.set(0.65 + Math.random() * 0.7, 1.0 + Math.random() * 0.95, 0.65 + Math.random() * 0.7);
+            c.position.set((Math.random() - 0.5) * 0.9, 0.45 + Math.random() * 0.55, (Math.random() - 0.5) * 0.9);
+            c.rotation.y = Math.random() * Math.PI;
+            c.castShadow = true;
+            c.receiveShadow = true;
+            crystalGroup.add(c);
+          }
+          crystalGroup.userData.isHitMesh = true;
+          group.add(crystalGroup);
+          hitMesh = crystalGroup;
+          colliderRadius = 1.15;
+          health = zone.key === 'frontier' ? 10 : 8;
+          reward = zone.key === 'frontier' ? 3 : 2;
+          color = 0xcfd7ff;
+          label = zone.key === 'frontier' ? 'Cristal de Fronteira' : 'Cristal Bruto';
+        } else if (type === 'herb') {
+          const tier = zone.key === 'center' ? herbTierDefs[0] : zone.key === 'grove' ? herbTierDefs[1] : zone.key === 'highlands' ? herbTierDefs[2] : herbTierDefs[3];
+          const herbGroup = new THREE.Group();
+          const stems = 4 + (zone.key === 'frontier' ? 4 : zone.key === 'highlands' ? 3 : zone.key === 'grove' ? 2 : 1);
+          for (let i = 0; i < stems; i++) {
+            const stem = new THREE.Mesh(shared.herbStemGeo, materials.herbStem.clone());
+            stem.scale.set(0.75 * tier.thick, tier.height * (0.82 + Math.random() * 0.28), 0.75 * tier.thick);
+            stem.position.set((Math.random() - 0.5) * 0.55 * tier.thick, stem.scale.y * 0.5, (Math.random() - 0.5) * 0.55 * tier.thick);
+            stem.rotation.z = (Math.random() - 0.5) * 0.12;
+            stem.castShadow = true;
+            herbGroup.add(stem);
+
+            const leaf = new THREE.Mesh(shared.herbLeafGeo, materials.herbLeaf.clone());
+            leaf.material.color.setHex(tier.color);
+            leaf.scale.set(0.8 * tier.thick, 1.25 * tier.thick, 0.8 * tier.thick);
+            leaf.position.set(stem.position.x, stem.scale.y + 0.2, stem.position.z);
+            leaf.rotation.y = Math.random() * Math.PI * 2;
+            leaf.rotation.z = (Math.random() - 0.5) * 0.35;
+            leaf.castShadow = true;
+            herbGroup.add(leaf);
+          }
+          if (zone.key !== 'center') {
+            const bloom = new THREE.Mesh(new THREE.SphereGeometry(0.16 * tier.thick, 8, 8), new THREE.MeshStandardMaterial({ color: zone.key === 'frontier' ? 0x84fff4 : 0xc0ffa8, emissive: zone.key === 'frontier' ? 0x2f83a8 : 0x41662d, emissiveIntensity: zone.key === 'frontier' ? 0.35 : 0.15 }));
+            bloom.position.y = tier.height + 0.46;
+            bloom.castShadow = true;
+            herbGroup.add(bloom);
+          }
+          herbGroup.userData.isHitMesh = true;
+          group.add(herbGroup);
+          hitMesh = herbGroup;
+          colliderRadius = tier.radius;
+          health = tier.health;
+          reward = tier.reward;
+          color = tier.color;
+          label = tier.name;
+        }
+
+        if (!outline && hitMesh) {
+          const outlineGeo = type === 'herb'
+            ? new THREE.EdgesGeometry(new THREE.CylinderGeometry(colliderRadius * 0.6, colliderRadius, Math.max(1.1, health * 0.18), 8))
+            : new THREE.EdgesGeometry(new THREE.BoxGeometry(colliderRadius * 1.45, colliderRadius * 1.5, colliderRadius * 1.45));
+          outline = new THREE.LineSegments(outlineGeo, new THREE.LineBasicMaterial({ color: type === 'herb' ? 0xb6ff9d : 0xaef6ff, transparent: true, opacity: 0.78 }));
+          outline.position.y = type === 'herb' ? Math.max(0.8, health * 0.12) : colliderRadius * 0.8;
+          outline.visible = false;
+          group.add(outline);
+        }
+
+        group.traverse((obj) => {
+          obj.userData.parentGroup = group;
+          if (!obj.userData.baseScale) obj.userData.baseScale = obj.scale.clone();
+        });
+        const resource = {
+          id: ++state.resourceId,
+          type: collectType,
+          sourceType: type,
+          group,
+          hitMesh,
+          outline,
+          health,
+          maxHealth: health,
+          radius: colliderRadius,
+          reward,
+          color,
+          label,
+          alive: true,
+          bobSeed: Math.random() * Math.PI * 2,
+        };
+        group.userData.resource = resource;
+        return resource;
+      }
+
+      function createAxe() {
+        const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.98, 12), materials.axeHandle);
+        handle.rotation.z = Math.PI * 0.15;
+        handle.position.set(0.13, -0.06, 0.02);
+        handle.castShadow = true;
+        handle.receiveShadow = true;
+
+        const bladeShape = new THREE.Shape();
+        bladeShape.moveTo(-0.02, -0.28);
+        bladeShape.lineTo(0.42, -0.18);
+        bladeShape.lineTo(0.52, 0.0);
+        bladeShape.lineTo(0.1, 0.22);
+        bladeShape.lineTo(-0.1, 0.14);
+        bladeShape.lineTo(-0.02, -0.28);
+        let bladeGeo = new THREE.ExtrudeGeometry(bladeShape, { depth: 0.08, bevelEnabled: true, bevelThickness: 0.018, bevelSize: 0.016, bevelSegments: 1, steps: 1 });
+        bladeGeo = mergeVertices(bladeGeo);
+        bladeGeo.computeVertexNormals();
+        const blade = new THREE.Mesh(bladeGeo, materials.axeBlade);
+        blade.rotation.set(Math.PI / 2, 0.22, 0.16);
+        blade.position.set(0.06, 0.33, -0.02);
+        blade.castShadow = true;
+        blade.receiveShadow = true;
+
+        const accent = new THREE.Mesh(
+          new THREE.TorusGeometry(0.075, 0.013, 10, 24),
+          new THREE.MeshStandardMaterial({ color: 0x7ddcff, emissive: 0x7ddcff, emissiveIntensity: 0.3, metalness: 0.55, roughness: 0.28 })
+        );
+        accent.rotation.y = Math.PI / 2;
+        accent.position.set(0.08, 0.16, 0.02);
+        accent.castShadow = false;
+        accent.visible = false;
+
+        const backHook = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.024, 8, 18, Math.PI * 1.2), new THREE.MeshStandardMaterial({ color: 0x93ffb6, metalness: 0.65, roughness: 0.2, emissive: 0x2c6d3f, emissiveIntensity: 0.2 }));
+        backHook.rotation.set(Math.PI / 2, 0.08, Math.PI * 0.62);
+        backHook.position.set(-0.1, 0.24, -0.03);
+        backHook.visible = false;
+
+        const runeGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.07, 0), new THREE.MeshStandardMaterial({ color: 0xb5a3ff, metalness: 0.18, roughness: 0.12, emissive: 0x845cff, emissiveIntensity: 0.45 }));
+        runeGem.position.set(0.1, 0.06, 0.05);
+        runeGem.visible = false;
+
+        const eclipseWing = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.34, 0.08), new THREE.MeshStandardMaterial({ color: 0x86d8ff, metalness: 0.7, roughness: 0.18, emissive: 0x46b9ff, emissiveIntensity: 0.3 }));
+        eclipseWing.position.set(0.24, 0.42, 0.02);
+        eclipseWing.rotation.set(0.12, 0.2, 0.4);
+        eclipseWing.visible = false;
+
+        axe.handle = handle;
+        axe.blade = blade;
+        axe.accent = accent;
+        axe.backHook = backHook;
+        axe.runeGem = runeGem;
+        axe.eclipseWing = eclipseWing;
+        axe.group.add(handle, blade, accent, backHook, runeGem, eclipseWing);
+        axe.group.position.copy(axe.basePosition);
+        axe.group.rotation.copy(axe.baseRotation);
+        camera.add(axe.group);
+      }
+
+
+      function attachInput() {
+        window.addEventListener('resize', onResize);
+        window.addEventListener('orientationchange', updateOrientationHint);
+
+        ui.instructionsButton.addEventListener('click', () => {
+          if (controls.isLocked) controls.unlock();
+          ui.instructionsModal.classList.add('open');
+        });
+        ui.menuButton.addEventListener('click', openMainMenu);
+        ui.playButton.addEventListener('click', () => {
+          closeMainMenu();
+          dismissOverlayHints();
+          ensureAudio();
+          if (!isTouch) controls.lock(true);
+        });
+        ui.menuInventoryButton.addEventListener('click', () => {
+          closeMainMenu();
+          openInventory();
+        });
+        ui.menuInstructionsButton.addEventListener('click', () => {
+          ui.instructionsModal.classList.add('open');
+        });
+        ui.closeInstructions.addEventListener('click', () => ui.instructionsModal.classList.remove('open'));
+        ui.inventoryButton.addEventListener('click', openInventory);
+        ui.closeInventory.addEventListener('click', closeInventory);
+        ui.closeRotateHint.addEventListener('click', () => ui.rotateHint.classList.remove('open'));
+
+        controls.addEventListener('lock', () => {
+          ui.scoreBox.innerHTML = `Cortes: <strong>${state.cuts}</strong><br><span style="color:var(--good)">Mouse capturado</span>`;
+        });
+        controls.addEventListener('unlock', () => {
+          ui.scoreBox.innerHTML = `Cortes: <strong>${state.cuts}</strong><br><span style="color:var(--muted)">Clique para capturar o mouse</span>`;
+        });
+
+        window.addEventListener('keydown', (e) => {
+          if (e.code === 'KeyI') {
+            e.preventDefault();
+            if (ui.inventoryModal.classList.contains('open')) closeInventory(); else openInventory();
+            return;
+          }
+          if (e.code === 'Escape') {
+            if (ui.inventoryModal.classList.contains('open')) closeInventory();
+            if (ui.instructionsModal.classList.contains('open')) ui.instructionsModal.classList.remove('open');
+            if (!ui.mainMenu.classList.contains('open')) openMainMenu();
+            return;
+          }
+          if (isModalBlocking()) return;
+          if (e.code === 'KeyW' || e.code === 'ArrowUp') controlsInput.forward = true;
+          if (e.code === 'KeyS' || e.code === 'ArrowDown') controlsInput.backward = true;
+          if (e.code === 'KeyA' || e.code === 'ArrowLeft') controlsInput.left = true;
+          if (e.code === 'KeyD' || e.code === 'ArrowRight') controlsInput.right = true;
+        });
+
+        window.addEventListener('keyup', (e) => {
+          if (e.code === 'KeyW' || e.code === 'ArrowUp') controlsInput.forward = false;
+          if (e.code === 'KeyS' || e.code === 'ArrowDown') controlsInput.backward = false;
+          if (e.code === 'KeyA' || e.code === 'ArrowLeft') controlsInput.left = false;
+          if (e.code === 'KeyD' || e.code === 'ArrowRight') controlsInput.right = false;
+        });
+
+        renderer.domElement.addEventListener('mousedown', (e) => {
+          if (isTouch || isModalBlocking()) return;
+          dismissOverlayHints();
+          ensureAudio();
+          if (!controls.isLocked) {
+            controls.lock(true);
+          } else if (e.button === 0) {
+            attemptSwing();
+          }
+        });
+
+        renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        if (isTouch) {
+          setupVirtualJoystick();
+          renderer.domElement.addEventListener('touchstart', onTouchStart, { passive: false });
+          renderer.domElement.addEventListener('touchmove', onTouchMove, { passive: false });
+          renderer.domElement.addEventListener('touchend', onTouchEnd, { passive: false });
+          renderer.domElement.addEventListener('touchcancel', onTouchEnd, { passive: false });
+
+          ui.actionButton.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            if (isModalBlocking()) return;
+            dismissOverlayHints();
+            ensureAudio();
+            ui.actionButton.classList.add('active');
+            attemptSwing();
+          }, { passive: false });
+
+          ui.actionButton.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            ui.actionButton.classList.remove('active');
+          }, { passive: false });
+        }
+
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden && controls.isLocked) controls.unlock();
+        });
+      }
+
+      function onTouchStart(event) {
+        if (isModalBlocking()) return;
+        dismissOverlayHints();
+        ensureAudio();
+        const touch = Array.from(event.changedTouches).find((t) => {
+          const x = t.clientX;
+          const y = t.clientY;
+          const actionRect = ui.actionButton.getBoundingClientRect();
+          const joyRect = ui.joystickZone.getBoundingClientRect();
+          const inAction = x >= actionRect.left && x <= actionRect.right && y >= actionRect.top && y <= actionRect.bottom;
+          const inJoy = x >= joyRect.left && x <= joyRect.right && y >= joyRect.top && y <= joyRect.bottom;
+          return !inAction && !inJoy && x > window.innerWidth * 0.34;
+        });
+        if (touch && controlsInput.touchLookId === null) {
+          controlsInput.touchLookId = touch.identifier;
+          controlsInput.lookActive = true;
+          controlsInput.lastX = touch.clientX;
+          controlsInput.lastY = touch.clientY;
+        }
+      }
+
+      function onTouchMove(event) {
+        if (!controlsInput.lookActive) return;
+        const touch = Array.from(event.touches).find((t) => t.identifier === controlsInput.touchLookId);
+        if (!touch) return;
+        event.preventDefault();
+        const dx = touch.clientX - controlsInput.lastX;
+        const dy = touch.clientY - controlsInput.lastY;
+        controlsInput.lastX = touch.clientX;
+        controlsInput.lastY = touch.clientY;
+        camera.rotation.y -= dx * 0.0046;
+        camera.rotation.x -= dy * 0.0038;
+        camera.rotation.x = THREE.MathUtils.clamp(camera.rotation.x, -Math.PI / 2 + 0.06, Math.PI / 2 - 0.06);
+      }
+
+      function onTouchEnd(event) {
+        const released = Array.from(event.changedTouches).find((t) => t.identifier === controlsInput.touchLookId);
+        if (released) {
+          controlsInput.touchLookId = null;
+          controlsInput.lookActive = false;
+        }
+      }
+
+      function setupVirtualJoystick() {
+        const zone = ui.joystickZone;
+        const base = ui.joyBase;
+        const thumb = ui.joyThumb;
+        const radius = () => Math.min(zone.clientWidth, zone.clientHeight) * 0.24;
+
+        const updateThumb = () => {
+          thumb.style.transform = `translate(calc(-50% + ${controlsInput.joyVector.x * radius()}px), calc(-50% + ${controlsInput.joyVector.y * radius()}px))`;
+        };
+
+        function setJoyFromTouch(touch) {
+          const rect = zone.getBoundingClientRect();
+          const cx = rect.left + rect.width / 2;
+          const cy = rect.top + rect.height / 2;
+          const dx = touch.clientX - cx;
+          const dy = touch.clientY - cy;
+          const len = Math.hypot(dx, dy) || 1;
+          const clamped = Math.min(radius(), len);
+          controlsInput.joyVector.set((dx / len) * (clamped / radius()), (dy / len) * (clamped / radius()));
+          updateThumb();
+        }
+
+        zone.addEventListener('touchstart', (e) => {
+          e.preventDefault();
+          controlsInput.joyActive = true;
+          controlsInput.joyId = e.changedTouches[0].identifier;
+          setJoyFromTouch(e.changedTouches[0]);
+        }, { passive: false });
+
+        zone.addEventListener('touchmove', (e) => {
+          const touch = Array.from(e.touches).find((t) => t.identifier === controlsInput.joyId);
+          if (!touch) return;
+          e.preventDefault();
+          setJoyFromTouch(touch);
+        }, { passive: false });
+
+        const release = (e) => {
+          const touch = Array.from(e.changedTouches).find((t) => t.identifier === controlsInput.joyId);
+          if (!touch) return;
+          controlsInput.joyActive = false;
+          controlsInput.joyVector.set(0, 0);
+          controlsInput.joyId = null;
+          updateThumb();
+        };
+        zone.addEventListener('touchend', release, { passive: false });
+        zone.addEventListener('touchcancel', release, { passive: false });
+      }
+
+
+      function isModalBlocking() {
+        return ui.mainMenu.classList.contains('open') || ui.instructionsModal.classList.contains('open') || ui.inventoryModal.classList.contains('open');
+      }
+
+      function openMainMenu() {
+        if (controls.isLocked) controls.unlock();
+        ui.mainMenu.classList.add('open');
+      }
+
+      function closeMainMenu() {
+        ui.mainMenu.classList.remove('open');
+      }
+
+      function openInventory() {
+        closeMainMenu();
+        if (controls.isLocked) controls.unlock();
+        ui.inventoryModal.classList.add('open');
+        renderInventory();
+        clearDropHighlight();
+      }
+
+      function closeInventory() {
+        ui.inventoryModal.classList.remove('open');
+        cancelDrag();
+        clearDropHighlight();
+      }
+
+      function setupInventoryInteractions() {
+        ui.recipeList.addEventListener('click', (e) => {
+          const card = e.target.closest('.recipeCard');
+          if (!card) return;
+          selectRecipe(card.dataset.recipe);
+        });
+
+        ui.craftButton.addEventListener('click', () => {
+          const def = axeDefs[state.selectedRecipe];
+          if (state.craftedAxes[state.selectedRecipe]) {
+            state.equippedAxe = state.selectedRecipe;
+            applyEquippedAxe();
+            showToast(`${def.name} equipado`);
+            queueSave();
+            renderInventory();
+            return;
+          }
+          craftSelectedRecipe();
+        });
+
+        ui.clearCraftButton.addEventListener('click', () => {
+          clearCraftBench();
+          renderInventory();
+        });
+
+        document.querySelectorAll('.craftSlot').forEach((slot) => {
+          slot.addEventListener('click', () => {
+            const type = slot.dataset.type;
+            if (state.craftingBench[type] > 0) {
+              state.craftingBench[type]--;
+              state.resources[type]++;
+              renderInventory();
+            }
+          });
+        });
+
+        ui.inventoryModal.addEventListener('pointerdown', (e) => {
+          const draggable = e.target.closest('.draggableItem');
+          if (!draggable || !ui.inventoryModal.classList.contains('open')) return;
+          const kind = draggable.dataset.kind;
+          const id = draggable.dataset.id;
+          if (kind === 'resource' && state.resources[id] <= 0) return;
+          if (kind === 'axe' && !state.craftedAxes[id]) return;
+          e.preventDefault();
+          state.dragState.active = true;
+          state.dragState.pointerId = e.pointerId;
+          state.dragState.kind = kind;
+          state.dragState.id = id;
+          state.dragState.label = draggable.dataset.label;
+          state.dragState.source = draggable;
+          ui.dragGhost.textContent = draggable.dataset.label;
+          ui.dragGhost.style.display = 'block';
+          ui.dragGhost.style.left = `${e.clientX}px`;
+          ui.dragGhost.style.top = `${e.clientY}px`;
+          draggable.classList.add('dragging');
+        });
+
+        window.addEventListener('pointermove', (e) => {
+          if (!state.dragState.active || state.dragState.pointerId !== e.pointerId) return;
+          ui.dragGhost.style.left = `${e.clientX}px`;
+          ui.dragGhost.style.top = `${e.clientY}px`;
+          updateDropHighlight(e.clientX, e.clientY);
+        });
+
+        window.addEventListener('pointerup', (e) => {
+          if (!state.dragState.active || state.dragState.pointerId !== e.pointerId) return;
+          const dropTarget = findDropTarget(e.clientX, e.clientY);
+          handleInventoryDrop(dropTarget);
+          cancelDrag();
+        });
+
+        window.addEventListener('pointercancel', () => cancelDrag());
+
+        ui.axeCollection.addEventListener('click', (e) => {
+          const card = e.target.closest('.axeCard');
+          if (!card || !state.craftedAxes[card.dataset.id]) return;
+          state.equippedAxe = card.dataset.id;
+          applyEquippedAxe();
+          showToast(`${axeDefs[card.dataset.id].name} equipado`);
+          queueSave();
+          renderInventory();
+        });
+      }
+
+      function selectRecipe(recipeId) {
+        if (!axeDefs[recipeId]) return;
+        state.selectedRecipe = recipeId;
+        normalizeCraftBenchForRecipe();
+        renderInventory();
+      }
+
+      function normalizeCraftBenchForRecipe() {
+        const recipe = axeDefs[state.selectedRecipe].recipe || {};
+        craftResourceTypes.forEach((type) => {
+          const max = recipe[type] || 0;
+          if (state.craftingBench[type] > max) {
+            state.resources[type] += state.craftingBench[type] - max;
+            state.craftingBench[type] = max;
+          }
+        });
+      }
+
+      function clearCraftBench() {
+        craftResourceTypes.forEach((type) => {
+          if (state.craftingBench[type] > 0) {
+            state.resources[type] += state.craftingBench[type];
+            state.craftingBench[type] = 0;
+          }
+        });
+      }
+
+      function craftSelectedRecipe() {
+        const def = axeDefs[state.selectedRecipe];
+        const recipe = def.recipe || {};
+        const canCraft = craftResourceTypes.every((type) => (state.craftingBench[type] || 0) >= (recipe[type] || 0));
+        if (!canCraft) {
+          showToast('Faltam materiais na bancada');
+          return;
+        }
+        state.craftedAxes[state.selectedRecipe] = true;
+        craftResourceTypes.forEach((type) => state.craftingBench[type] = 0);
+        state.equippedAxe = state.selectedRecipe;
+        applyEquippedAxe();
+        queueSave();
+        ensureAudio();
+        playCollectSound('metal');
+        showToast(`${def.name} forjado!`);
+        renderInventory();
+      }
+
+      function applyEquippedAxe() {
+        const def = axeDefs[state.equippedAxe] || axeDefs.basic;
+        state.currentDamage = def.damage;
+        state.currentHarvestBonus = def.harvestBonus || 0;
+        state.currentReachBonus = def.reachBonus || 0;
+        state.staminaCost = def.staminaCost;
+        axe.swingDuration = def.swingDuration;
+        materials.axeHandle.color.setHex(def.handleColor);
+        materials.axeBlade.color.setHex(def.bladeColor);
+        materials.axeBlade.emissive.setHex(def.glowColor);
+        axe.blade.scale.set(def.headStretch[0], def.headStretch[1], def.headStretch[2]);
+        axe.blade.scale.multiplyScalar(def.bladeScale);
+        if (axe.accent) {
+          axe.accent.visible = def.id !== 'basic';
+          axe.accent.material.color.setHex(def.accentColor);
+          axe.accent.material.emissive.setHex(def.accentColor);
+        }
+        if (axe.backHook) {
+          axe.backHook.visible = ['hunter', 'runic', 'eclipse'].includes(def.id);
+          axe.backHook.material.color.setHex(def.accentColor);
+          axe.backHook.material.emissive.setHex(def.glowColor);
+        }
+        if (axe.runeGem) {
+          axe.runeGem.visible = ['runic', 'eclipse'].includes(def.id);
+          axe.runeGem.material.color.setHex(def.accentColor);
+          axe.runeGem.material.emissive.setHex(def.glowColor);
+        }
+        if (axe.eclipseWing) {
+          axe.eclipseWing.visible = def.id === 'eclipse';
+          axe.eclipseWing.material.color.setHex(def.accentColor);
+          axe.eclipseWing.material.emissive.setHex(def.glowColor);
+        }
+        ui.equippedAxeMini.textContent = def.name;
+      }
+
+      function renderInventory() {
+        if (!ui.inventoryGrid) return;
+        ui.inventoryGrid.innerHTML = craftResourceTypes.map((type) => {
+          const def = resourceDefs[type];
+          const count = state.resources[type];
+          const sub = type === 'herb'
+            ? 'Ervas ficam mais espessas nas bordas do mapa'
+            : type === 'crystal'
+              ? 'Cristais raros surgem na fronteira'
+              : 'Arraste para a bancada de craft';
+          return `
+            <div class="inventoryItem draggableItem ${count <= 0 ? 'disabled' : ''}" data-type="${type}" data-kind="resource" data-id="${type}" data-label="${def.icon} ${def.name}">
+              <div class="itemIcon">${def.icon}</div>
+              <div class="itemMeta">
+                <div class="itemName">${def.name}</div>
+                <div class="itemSub">${sub}</div>
+              </div>
+              <div class="itemCount">${count}</div>
+            </div>
+          `;
+        }).join('');
+
+        ui.recipeList.innerHTML = craftableAxeIds.map((id) => {
+          const def = axeDefs[id];
+          const selected = state.selectedRecipe === id ? 'selected' : '';
+          const built = state.craftedAxes[id];
+          const recipe = def.recipe;
+          const recipeText = craftResourceTypes.filter((type) => recipe[type] > 0).map((type) => `${recipe[type]} ${resourceDefs[type].rewardLabel}`).join(' • ');
+          return `
+            <article class="recipeCard ${selected}" data-recipe="${id}">
+              <div class="recipeTop">
+                <div>
+                  <div class="itemName">${def.name}</div>
+                  <div class="recipeStats"><strong>${def.tier}</strong> • dano ${def.damage} • stamina ${def.staminaCost} • swing ${(def.swingDuration * 1000).toFixed(0)}ms</div>
+                </div>
+                <span class="tierPill">${built ? 'Forjado' : def.tier}</span>
+              </div>
+              <div class="recipeNeeds">Receita: ${recipeText}</div>
+              <div class="inventoryHintText">${def.description}</div>
+            </article>
+          `;
+        }).join('');
+
+        const recipe = axeDefs[state.selectedRecipe].recipe || { wood: 0, stone: 0, metal: 0, herb: 0, crystal: 0 };
+        ui.benchWood.textContent = state.craftingBench.wood;
+        ui.benchStone.textContent = state.craftingBench.stone;
+        ui.benchMetal.textContent = state.craftingBench.metal;
+        ui.benchHerb.textContent = state.craftingBench.herb;
+        ui.benchCrystal.textContent = state.craftingBench.crystal;
+        ui.selectedRecipeTier.textContent = axeDefs[state.selectedRecipe].tier;
+        document.querySelectorAll('.craftSlot').forEach((slot) => {
+          const type = slot.dataset.type;
+          const need = recipe[type] || 0;
+          slot.classList.toggle('filled', state.craftingBench[type] > 0);
+          slot.querySelector('small').textContent = need > 0 ? `Necessário ${need} • colocado ${state.craftingBench[type]}` : 'Este material não entra nesta receita';
+        });
+
+        ui.recipeProgress.innerHTML = craftResourceTypes.map((type) => {
+          const have = state.craftingBench[type];
+          const need = recipe[type] || 0;
+          const done = need === 0 || have >= need;
+          const label = resourceDefs[type].name;
+          return `<div class="needPill ${done ? 'done' : ''}">${label}<br><strong>${have}/${need}</strong></div>`;
+        }).join('');
+
+        ui.axeCollection.innerHTML = Object.values(axeDefs).map((def) => {
+          const unlocked = state.craftedAxes[def.id];
+          const equipped = state.equippedAxe === def.id;
+          const styleTag = def.style === 'eclipse' ? '☄️' : def.style === 'runic' ? '✨' : def.style === 'hunter' ? '🌿' : '🪓';
+          return `
+            <div class="axeCard ${unlocked ? 'draggableItem' : 'locked'}" data-kind="axe" data-id="${def.id}" data-label="${styleTag} ${def.name}">
+              <div class="itemIcon" style="background:linear-gradient(180deg, rgba(255,255,255,0.15), rgba(255,255,255,0.05));">${styleTag}</div>
+              <div class="itemMeta">
+                <div class="itemName">${def.name}</div>
+                <div class="itemSub">${def.tier} • dano ${def.damage} • stamina ${def.staminaCost}</div>
+                <div class="itemSub">${unlocked ? (equipped ? 'Equipado agora' : 'Arraste para equipar') : 'Ainda não forjado'}</div>
+              </div>
+              <span class="miniPill">${equipped ? 'Ativo' : (unlocked ? 'Livre' : 'Bloqueado')}</span>
+            </div>
+          `;
+        }).join('');
+
+        const equipped = axeDefs[state.equippedAxe];
+        ui.equipSlot.innerHTML = `
+          <div class="equipCardInner">
+            <div class="itemIcon" style="background:linear-gradient(180deg, rgba(255,255,255,0.16), rgba(255,255,255,0.06));">${equipped.style === 'eclipse' ? '☄️' : equipped.style === 'runic' ? '✨' : equipped.style === 'hunter' ? '🌿' : '🪓'}</div>
+            <div class="itemMeta">
+              <div class="itemName">${equipped.name}</div>
+              <div class="itemSub">${equipped.tier}</div>
+            </div>
+          </div>
+          <div class="equipStats"><strong>Dano:</strong> ${equipped.damage} • <strong>Stamina:</strong> ${equipped.staminaCost} • <strong>Swing:</strong> ${(equipped.swingDuration * 1000).toFixed(0)}ms • <strong>Bônus coleta:</strong> +${equipped.harvestBonus || 0}</div>
+          <div class="equipHint">Arraste um machado liberado para este slot para equipá-lo.</div>
+        `;
+
+        const selectedDef = axeDefs[state.selectedRecipe];
+        const built = state.craftedAxes[state.selectedRecipe];
+        const ready = craftResourceTypes.every((type) => state.craftingBench[type] >= (selectedDef.recipe?.[type] || 0));
+        ui.craftButton.disabled = (!built && !ready);
+        ui.craftButton.textContent = built ? `Equipar ${selectedDef.name}` : `Forjar ${selectedDef.name}`;
+        ui.craftFeedback.textContent = built
+          ? `${selectedDef.name} já foi forjado. Não é preciso colocar materiais: basta equipá-lo aqui mesmo ou arrastá-lo para o slot de equipamento.`
+          : `Receita ativa: ${craftResourceTypes.filter((type) => selectedDef.recipe[type] > 0).map((type) => `${selectedDef.recipe[type]} ${resourceDefs[type].rewardLabel}`).join(', ')}.`;
+      }
+
+      function updateDropHighlight(x, y) {
+        clearDropHighlight();
+        const dropTarget = findDropTarget(x, y);
+        if (!dropTarget) return;
+        if (state.dragState.kind === 'resource' && dropTarget.classList.contains('craftSlot')) {
+          const type = dropTarget.dataset.type;
+          const recipe = axeDefs[state.selectedRecipe].recipe || {};
+          if (!state.craftedAxes[state.selectedRecipe] && state.dragState.id === type && (recipe[type] || 0) > state.craftingBench[type]) {
+            dropTarget.classList.add('drop-ready');
+            state.dragState.dropEl = dropTarget;
+          }
+        } else if (state.dragState.kind === 'axe' && dropTarget.classList.contains('equipSlot')) {
+          dropTarget.classList.add('drop-ready');
+          state.dragState.dropEl = dropTarget;
+        }
+      }
+
+      function clearDropHighlight() {
+        document.querySelectorAll('.drop-ready').forEach((el) => el.classList.remove('drop-ready'));
+        state.dragState.dropEl = null;
+      }
+
+      function findDropTarget(x, y) {
+        const el = document.elementFromPoint(x, y);
+        return el?.closest('.craftSlot, .equipSlot') || null;
+      }
+
+      function handleInventoryDrop(target) {
+        if (!target) return;
+        if (state.dragState.kind === 'resource' && target.classList.contains('craftSlot')) {
+          const type = target.dataset.type;
+          const recipe = axeDefs[state.selectedRecipe].recipe || {};
+          const need = recipe[type] || 0;
+          if (state.craftedAxes[state.selectedRecipe] || state.dragState.id !== type || need <= state.craftingBench[type] || state.resources[type] <= 0) return;
+          state.resources[type]--;
+          state.craftingBench[type]++;
+          renderInventory();
+          return;
+        }
+        if (state.dragState.kind === 'axe' && target.classList.contains('equipSlot') && state.craftedAxes[state.dragState.id]) {
+          state.equippedAxe = state.dragState.id;
+          applyEquippedAxe();
+          queueSave();
+          showToast(`${axeDefs[state.dragState.id].name} equipado`);
+          renderInventory();
+        }
+      }
+
+      function cancelDrag() {
+        if (state.dragState.source) state.dragState.source.classList.remove('dragging');
+        state.dragState.active = false;
+        state.dragState.pointerId = null;
+        state.dragState.kind = null;
+        state.dragState.id = null;
+        state.dragState.label = '';
+        state.dragState.source = null;
+        ui.dragGhost.style.display = 'none';
+        clearDropHighlight();
+      }
+
+      function dismissOverlayHints() {
+        if (state.overlayDismissed) return;
+        state.overlayDismissed = true;
+        if (ui.desktopHint) ui.desktopHint.innerHTML = 'Explore o centro, avance às bordas para ervas mais fortes e abra o inventário com I para evoluir.';
+      }
+
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const delta = Math.min(clock.getDelta(), 0.05);
+        const elapsed = clock.elapsedTime;
+        const modalBlocking = isModalBlocking();
+
+        updatePerformance(delta);
+        if (!modalBlocking) updateMovement(delta);
+        updateWorldDecor(delta, elapsed);
+        updateDayNight(delta);
+        if (!modalBlocking) {
+          updateTargeting();
+        } else {
+          if (state.activeTarget?.outline) state.activeTarget.outline.visible = false;
+          state.activeTarget = null;
+          ui.crosshair.classList.remove('targeting');
+        }
+        updateAxe(delta, elapsed);
+        updateParticles(delta);
+        updateFragments(delta);
+        updateStamina(delta);
+        updateRespawns();
+        updateHUD(false);
+        renderer.render(scene, camera);
+      }
+
+      function updatePerformance(delta) {
+        state.frameCounter++;
+        state.fpsElapsed += delta;
+        if (state.fpsElapsed >= 1) {
+          const fps = state.frameCounter / state.fpsElapsed;
+          state.fpsWindow.push(fps);
+          if (state.fpsWindow.length > 6) state.fpsWindow.shift();
+          state.frameCounter = 0;
+          state.fpsElapsed = 0;
+          const avg = state.fpsWindow.reduce((a, b) => a + b, 0) / state.fpsWindow.length;
+          if (!state.perfReduced && state.fpsWindow.length >= 4 && avg < 40) {
+            state.perfReduced = true;
+            renderer.setPixelRatio(Math.min(1, window.devicePixelRatio || 1));
+            renderer.setSize(window.innerWidth, window.innerHeight, false);
+            renderer.shadowMap.type = THREE.BasicShadowMap;
+            state.sun.shadow.mapSize.set(512, 512);
+            state.playerLight.castShadow = false;
+            showToast('Modo desempenho ativado');
+          }
+        }
+      }
+
+      function updateMovement(delta) {
+        const inputX = (controlsInput.right ? 1 : 0) - (controlsInput.left ? 1 : 0) + controlsInput.joyVector.x;
+        const inputY = (controlsInput.forward ? 1 : 0) - (controlsInput.backward ? 1 : 0) - controlsInput.joyVector.y;
+        controlsInput.moveVec.set(inputX, inputY);
+        if (controlsInput.moveVec.lengthSq() > 1) controlsInput.moveVec.normalize();
+
+        if (controlsInput.moveVec.lengthSq() > 0.0001) {
+          camera.getWorldDirection(tempVecA);
+          tempVecA.y = 0;
+          tempVecA.normalize();
+          tempVecB.crossVectors(tempVecA, camera.up).normalize();
+          const speed = 6.2;
+          const move = tempVecA.multiplyScalar(controlsInput.moveVec.y * speed * delta).add(tempVecB.multiplyScalar(controlsInput.moveVec.x * speed * delta));
+          const candidate = camera.position.clone().add(move);
+          applyCollisions(candidate);
+          camera.position.copy(candidate);
+          const bob = Math.sin(clock.elapsedTime * 12) * 0.012;
+          axe.group.position.y = axe.basePosition.y + bob;
+        } else if (!axe.swinging) {
+          axe.group.position.y = THREE.MathUtils.lerp(axe.group.position.y, axe.basePosition.y, 0.12);
+        }
+
+        state.currentZone = getZoneInfo(Math.hypot(camera.position.x, camera.position.z)).name;
+      }
+
+      function applyCollisions(position) {
+        const limit = state.worldSize;
+        position.x = THREE.MathUtils.clamp(position.x, -limit, limit);
+        position.z = THREE.MathUtils.clamp(position.z, -limit, limit);
+        const colliders = state.obstacles.concat(state.cuttables.filter((r) => r.alive).map((r) => ({ position: r.group.position, radius: r.radius })));
+        for (const collider of colliders) {
+          const dx = position.x - collider.position.x;
+          const dz = position.z - collider.position.z;
+          const dist = Math.hypot(dx, dz) || 0.0001;
+          const minDist = state.playerRadius + collider.radius;
+          if (dist < minDist) {
+            const push = (minDist - dist) / dist;
+            position.x += dx * push;
+            position.z += dz * push;
+          }
+        }
+        position.y = getTerrainHeight(position.x, position.z) + 1.72;
+      }
+
+      function updateDayNight(delta) {
+        state.dayClock = (state.dayClock + delta / state.dayCycleDuration) % 1;
+        const theta = state.dayClock * Math.PI * 2 - Math.PI * 0.5;
+        const sunHeight = Math.sin(theta);
+        const daylight = THREE.MathUtils.clamp((sunHeight + 0.18) / 1.18, 0, 1);
+        const nightness = 1 - daylight;
+        const playerPos = camera.position;
+
+        state.sun.position.set(
+          playerPos.x + Math.cos(theta) * 34,
+          8 + sunHeight * 30,
+          playerPos.z + Math.sin(theta) * 24
+        );
+        state.sun.intensity = 0.12 + daylight * 1.55;
+        state.sun.color.copy(new THREE.Color().lerpColors(new THREE.Color(0x7fa7ff), new THREE.Color(0xffefc2), daylight));
+        state.sun.target.position.set(playerPos.x, 0, playerPos.z);
+        state.sun.target.updateMatrixWorld();
+
+        if (state.hemi) {
+          state.hemi.intensity = 0.18 + daylight * 0.62;
+          state.hemi.color.copy(new THREE.Color().lerpColors(new THREE.Color(0x5970a8), new THREE.Color(0xffffff), daylight));
+        }
+
+        state.playerLight.intensity = 0.28 + nightness * 1.15;
+        state.playerLight.distance = 10 + nightness * 6;
+        renderer.toneMappingExposure = 0.72 + daylight * 0.42;
+
+        scene.fog.color.copy(cycleColors.fogNight).lerp(cycleColors.fogDay, daylight);
+        scene.fog.density = 0.015 - daylight * 0.0055;
+
+        if (state.skyUniforms) {
+          state.skyUniforms.topColor.value.copy(cycleColors.nightTop).lerp(cycleColors.dayTop, daylight);
+          state.skyUniforms.horizonColor.value.copy(cycleColors.nightHorizon).lerp(cycleColors.dayHorizon, daylight);
+          state.skyUniforms.bottomColor.value.copy(cycleColors.nightBottom).lerp(cycleColors.dayBottom, daylight);
+        }
+
+        if (state.clouds) {
+          for (const cloud of state.clouds) {
+            cloud.material.opacity = 0.15 + daylight * 0.6;
+          }
+        }
+
+        if (state.stars) {
+          state.stars.material.opacity = Math.pow(nightness, 1.45) * 0.9;
+        }
+
+        let phase = 'Dia';
+        if (daylight < 0.18) phase = 'Noite';
+        else if (daylight < 0.42) phase = 'Crepúsculo';
+        else if (daylight < 0.78) phase = 'Tarde';
+
+        ui.dayPhaseText.textContent = phase;
+        const dot = daylight < 0.18 ? '#8db0ff' : daylight < 0.42 ? '#ffb56a' : '#ffe27a';
+        ui.dayDot.style.background = dot;
+        ui.dayDot.style.color = dot;
+        ui.dayDot.style.boxShadow = `0 0 12px ${dot}`;
+      }
+
+      function updateWorldDecor(delta, elapsed) {
+        for (const resource of state.cuttables) {
+          if (!resource.alive) continue;
+          if (resource.sourceType === 'metal') {
+            const ring = resource.group.children[1];
+            if (ring) {
+              ring.rotation.z += delta * 0.8;
+              ring.material.opacity = 0.14 + (0.08 + 0.06 * Math.sin(elapsed * 2.4 + resource.bobSeed));
+            }
+          }
+          if (resource.sourceType === 'wood') {
+            resource.group.rotation.z = Math.sin(elapsed * 0.8 + resource.bobSeed) * 0.01;
+          }
+          if (resource.sourceType === 'herb') {
+            resource.group.rotation.z = Math.sin(elapsed * 1.5 + resource.bobSeed) * 0.05;
+            resource.group.rotation.x = Math.cos(elapsed * 1.1 + resource.bobSeed) * 0.015;
+          }
+          if (resource.sourceType === 'crystal') {
+            resource.group.rotation.y += delta * 0.16;
+          }
+        }
+        for (const tuft of state.grassTufts) {
+          tuft.group.rotation.z = Math.sin(elapsed * 1.8 + tuft.sway) * 0.05;
+        }
+        if (state.centerCamp) {
+          state.centerCamp.rotation.y += delta * 0.08;
+        }
+      }
+
+      function updateTargeting() {
+        raycaster.setFromCamera({ x: 0, y: 0 }, camera);
+        const hitRoots = state.cuttables.filter((r) => r.alive).map((r) => r.group);
+        const hits = raycaster.intersectObjects(hitRoots, true);
+        let target = null;
+        if (hits.length) {
+          const hit = hits[0];
+          if (hit.distance <= state.interactDistance + state.currentReachBonus) {
+            let node = hit.object;
+            while (node && !node.userData?.resource) node = node.parent;
+            if (node?.userData?.resource) {
+              target = node.userData.resource;
+              target.lastHitPoint = hit.point.clone();
+              target.lastHitNormal = hit.face?.normal ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : new THREE.Vector3(0, 1, 0);
+            }
+          }
+        }
+
+        if (state.activeTarget && state.activeTarget !== target && state.activeTarget.outline) state.activeTarget.outline.visible = false;
+        state.activeTarget = target;
+        if (target && target.outline) target.outline.visible = true;
+
+        const exhausted = clockTime() < state.exhaustedUntil;
+        ui.crosshair.classList.toggle('targeting', Boolean(target) && !exhausted);
+        ui.crosshair.classList.toggle('exhausted', exhausted);
+      }
+
+      function attemptSwing() {
+        if (axe.swinging) return;
+        const now = clockTime();
+        if (now < state.exhaustedUntil) {
+          showToast('Sem stamina');
+          return;
+        }
+        if (state.stamina < state.staminaCost) {
+          state.stamina = 0;
+          state.exhaustedUntil = now + 2000;
+          navigator.vibrate?.(40);
+          showToast('Exausto por 2 segundos');
+          return;
+        }
+        state.stamina = Math.max(0, state.stamina - state.staminaCost);
+        axe.swinging = true;
+        axe.swingTime = 0;
+        axe.hitWindow = false;
+        ensureAudio();
+      }
+
+      function updateAxe(delta, elapsed) {
+        if (axe.swinging) {
+          axe.swingTime += delta;
+          const p = Math.min(1, axe.swingTime / axe.swingDuration);
+          const easeOut = 1 - Math.pow(1 - p, 3);
+          const arc = Math.sin(easeOut * Math.PI);
+          axe.group.rotation.x = axe.baseRotation.x + 0.38 * arc;
+          axe.group.rotation.y = axe.baseRotation.y - 0.22 * arc;
+          axe.group.rotation.z = axe.baseRotation.z - 2.55 * arc;
+          axe.group.position.x = axe.basePosition.x + Math.sin(easeOut * Math.PI) * 0.08;
+          axe.group.position.z = axe.basePosition.z + 0.18 * arc;
+          if (p > 0.32 && !axe.hitWindow) {
+            axe.hitWindow = true;
+            resolveSwingHit();
+          }
+          if (p >= 1) {
+            axe.swinging = false;
+            axe.swingTime = 0;
+          }
+        } else {
+          axe.group.rotation.x = THREE.MathUtils.lerp(axe.group.rotation.x, axe.baseRotation.x, 0.18);
+          axe.group.rotation.y = THREE.MathUtils.lerp(axe.group.rotation.y, axe.baseRotation.y, 0.18);
+          axe.group.rotation.z = THREE.MathUtils.lerp(axe.group.rotation.z, axe.baseRotation.z, 0.2);
+          axe.group.position.x = THREE.MathUtils.lerp(axe.group.position.x, axe.basePosition.x, 0.2);
+          axe.group.position.z = THREE.MathUtils.lerp(axe.group.position.z, axe.basePosition.z, 0.2);
+        }
+
+        const def = axeDefs[state.equippedAxe] || axeDefs.basic;
+        const fullPulse = state.stamina > state.staminaMax * 0.98 ? (def.glow + 0.18 * (0.5 + 0.5 * Math.sin(elapsed * 6))) : def.glow * 0.35;
+        materials.axeBlade.emissiveIntensity = fullPulse;
+        if (axe.accent) axe.accent.material.emissiveIntensity = def.id === 'basic' ? 0 : fullPulse * 1.2;
+      }
+
+      function resolveSwingHit() {
+        const target = state.activeTarget;
+        if (isModalBlocking()) return;
+        if (!target || !target.alive) {
+          playMissSound();
+          return;
+        }
+
+        const point = target.lastHitPoint || target.group.position.clone().add(new THREE.Vector3(0, 1, 0));
+        const normal = target.lastHitNormal || new THREE.Vector3(0, 1, 0);
+        target.health -= state.currentDamage;
+        navigator.vibrate?.(18);
+        spawnDebris(point, normal, target.type, target.color, 12);
+        pulseHit(target);
+        playImpactSound(target.type);
+
+        if (target.health <= 0) {
+          destroyResource(target, point);
+        }
+      }
+
+      function pulseHit(target) {
+        const mesh = target.hitMesh;
+        const baseScale = mesh.userData.baseScale || new THREE.Vector3(1, 1, 1);
+        mesh.scale.copy(baseScale).multiplyScalar(0.96);
+        setTimeout(() => {
+          if (mesh.parent) mesh.scale.copy(baseScale);
+        }, 70);
+      }
+
+      function destroyResource(target, point) {
+        target.alive = false;
+        state.cuts += 1;
+        state.resources[target.type] += target.reward + state.currentHarvestBonus;
+        queueSave();
+        renderInventory();
+        playCollectSound(target.type);
+        createCollectionOrb(point, target.type, target.reward + state.currentHarvestBonus);
+        spawnFragments(target.type, target.group.position.clone());
+        scene.remove(target.group);
+        if (target.outline) target.outline.visible = false;
+        state.cuttables = state.cuttables.filter((r) => r !== target);
+        pendingRespawns.push({ type: target.sourceType, when: clockTime() + 5000 });
+      }
+
+      function spawnDebris(origin, normal, type, color, count) {
+        for (let i = 0; i < count; i++) {
+          const mat = new THREE.MeshStandardMaterial({ color, roughness: type === 'metal' ? 0.28 : 0.88, metalness: type === 'metal' ? 0.8 : 0.02 });
+          const mesh = new THREE.Mesh(shared.hitParticleGeo, mat);
+          mesh.castShadow = false;
+          mesh.receiveShadow = false;
+          mesh.position.copy(origin);
+          scene.add(mesh);
+          const velocity = new THREE.Vector3(
+            (Math.random() - 0.5) * 1.8,
+            0.8 + Math.random() * 1.6,
+            (Math.random() - 0.5) * 1.8
+          ).add(normal.clone().multiplyScalar(0.4 + Math.random() * 0.6));
+          state.debris.push({ mesh, velocity, life: 0.55 + Math.random() * 0.35, maxLife: 0.9 });
+        }
+      }
+
+      function spawnFragments(type, origin) {
+        const group = new THREE.Group();
+        group.position.copy(origin);
+        const count = type === 'wood' ? 5 : type === 'herb' ? 7 : 6;
+        if (type === 'wood') {
+          const stump = new THREE.Mesh(shared.stumpGeo, [materials.woodSide, materials.woodTop, materials.woodTop]);
+          stump.position.y = 0.28;
+          stump.castShadow = true;
+          stump.receiveShadow = true;
+          group.add(stump);
+        }
+        for (let i = 0; i < count; i++) {
+          const mat = type === 'metal' ? materials.metal.clone() : (type === 'stone' ? materials.stone.clone() : type === 'crystal' ? materials.crystal.clone() : type === 'herb' ? materials.herbLeaf.clone() : materials.woodSide.clone());
+          const chunk = new THREE.Mesh(shared.fragmentGeo, mat);
+          chunk.position.set((Math.random() - 0.5) * 0.9, 0.25 + Math.random() * 0.5, (Math.random() - 0.5) * 0.9);
+          chunk.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
+          chunk.scale.setScalar(0.6 + Math.random() * 0.8);
+          chunk.castShadow = true;
+          chunk.receiveShadow = true;
+          group.add(chunk);
+        }
+        scene.add(group);
+        state.fragments.push({ group, life: 4.5, fade: 1 });
+      }
+
+      function updateParticles(delta) {
+        for (let i = state.debris.length - 1; i >= 0; i--) {
+          const p = state.debris[i];
+          p.life -= delta;
+          p.velocity.y -= 4.2 * delta;
+          p.mesh.position.addScaledVector(p.velocity, delta);
+          p.mesh.rotation.x += delta * 8;
+          p.mesh.rotation.y += delta * 9;
+          p.mesh.material.opacity = Math.max(0, p.life / p.maxLife);
+          p.mesh.material.transparent = true;
+          if (p.mesh.position.y <= 0.03) {
+            p.mesh.position.y = 0.03;
+            p.velocity.multiplyScalar(0.4);
+            p.velocity.y *= -0.25;
+          }
+          if (p.life <= 0) {
+            scene.remove(p.mesh);
+            p.mesh.material.dispose();
+            state.debris.splice(i, 1);
+          }
+        }
+      }
+
+      function updateFragments(delta) {
+        for (let i = state.fragments.length - 1; i >= 0; i--) {
+          const f = state.fragments[i];
+          f.life -= delta;
+          if (f.life < 1) {
+            f.group.traverse((obj) => {
+              if (obj.material) {
+                obj.material.transparent = true;
+                obj.material.opacity = Math.max(0, f.life);
+              }
+            });
+          }
+          if (f.life <= 0) {
+            scene.remove(f.group);
+            f.group.traverse((obj) => {
+              if (obj.material && obj.material !== materials.metal && obj.material !== materials.stone && obj.material !== materials.woodSide) obj.material.dispose?.();
+            });
+            state.fragments.splice(i, 1);
+          }
+        }
+      }
+
+      function updateStamina(delta) {
+        if (clockTime() >= state.exhaustedUntil) {
+          state.stamina = Math.min(state.staminaMax, state.stamina + state.staminaRegen * delta);
+        }
+        if (state.saveDebounce > 0) {
+          state.saveDebounce -= delta;
+          if (state.saveDebounce <= 0) saveProgress();
+        }
+      }
+
+      function updateRespawns() {
+        const now = clockTime();
+        for (let i = pendingRespawns.length - 1; i >= 0; i--) {
+          const pending = pendingRespawns[i];
+          if (now >= pending.when) {
+            spawnCuttable(pending.type);
+            pendingRespawns.splice(i, 1);
+          }
+        }
+      }
+
+      function updateHUD(force = true) {
+        ui.woodCount.textContent = state.resources.wood;
+        ui.stoneCount.textContent = state.resources.stone;
+        ui.metalCount.textContent = state.resources.metal;
+        ui.herbCount.textContent = state.resources.herb;
+        ui.crystalCount.textContent = state.resources.crystal;
+        ui.cutCount.textContent = state.cuts;
+        const pct = (state.stamina / state.staminaMax) * 100;
+        ui.staminaFill.style.width = `${pct.toFixed(1)}%`;
+        ui.staminaText.textContent = `${Math.round(pct)}%`;
+        ui.staminaFill.style.filter = pct < 22 ? 'saturate(1.2) brightness(1.1)' : 'none';
+        ui.equippedAxeMini.textContent = axeDefs[state.equippedAxe]?.name || 'Machado Inicial';
+        ui.zoneText.textContent = state.currentZone || 'Clareira Central';
+        if (force || !controls.isLocked || isTouch || isModalBlocking()) {
+          const statusText = ui.mainMenu.classList.contains('open')
+            ? 'Menu aberto'
+            : isModalBlocking()
+              ? 'Gerenciando interface'
+              : (isTouch ? 'Toque para interagir' : (controls.isLocked ? 'Explorando o mapa' : 'Clique para capturar o mouse'));
+          ui.scoreBox.innerHTML = `Cortes: <strong>${state.cuts}</strong><br><span style="color:${isModalBlocking() ? 'var(--accent)' : (controls.isLocked || isTouch ? 'var(--muted)' : 'var(--good)')}">${statusText}</span><br><span style="color:var(--muted)">Zona: ${state.currentZone} • Equipado: ${axeDefs[state.equippedAxe]?.name || 'Machado Inicial'}</span>`;
+        }
+      }
+
+      function updateOrientationHint() {
+        if (!isTouch) return;
+        const portrait = window.innerHeight > window.innerWidth;
+        ui.rotateHint.classList.toggle('open', portrait);
+      }
+
+      function onResize() {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        updateOrientationHint();
+      }
+
+      function randomPosition(minDistanceFromPlayer = 12, settings = {}) {
+        const attemptMax = 100;
+        const minRing = settings.minRing ?? 8;
+        const maxRing = settings.maxRing ?? (state.worldSize - 8);
+        for (let i = 0; i < attemptMax; i++) {
+          const t = Math.random();
+          const ringBias = settings.edgeBias ? Math.pow(t, 0.4) : settings.forestBias ? Math.pow(t, 1.35) : t;
+          const ring = THREE.MathUtils.lerp(minRing, maxRing, ringBias);
+          const angle = Math.random() * Math.PI * 2;
+          const jitter = 0.8 + Math.random() * 0.32;
+          const pos = new THREE.Vector3(Math.cos(angle) * ring * jitter, 0, Math.sin(angle) * ring);
+          if (pos.distanceToSquared(camera.position) < minDistanceFromPlayer * minDistanceFromPlayer) continue;
+          const y = getTerrainHeight(pos.x, pos.z);
+          if (y > 16 && !settings.allowHighMountains) continue;
+          let blocked = false;
+          for (const col of state.obstacles.concat(state.cuttables.filter((r) => r.alive).map((r) => ({ position: r.group.position, radius: r.radius + 1.2 })))) {
+            const dist = Math.hypot(pos.x - col.position.x, pos.z - col.position.z);
+            if (dist < col.radius + 1.7) { blocked = true; break; }
+          }
+          if (!blocked) return pos;
+        }
+        return new THREE.Vector3((Math.random() - 0.5) * 24, 0, (Math.random() - 0.5) * 24);
+      }
+
+      function ensureAudio() {
+        if (!audio.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          audio.ctx = new AC();
+          audio.master = audio.ctx.createGain();
+          audio.master.gain.value = 0.13;
+          audio.master.connect(audio.ctx.destination);
+          audio.ambientGain = audio.ctx.createGain();
+          audio.ambientGain.gain.value = 0;
+          audio.ambientGain.connect(audio.master);
+          audio.noiseBuffer = createNoiseBuffer(audio.ctx);
+        }
+        if (audio.ctx.state === 'suspended') audio.ctx.resume();
+        if (!state.ambientStarted && audio.ctx) {
+          startAmbient();
+          state.ambientStarted = true;
+        }
+      }
+
+      function startAmbient() {
+        const t = audio.ctx.currentTime;
+        const osc = audio.ctx.createOscillator();
+        const osc2 = audio.ctx.createOscillator();
+        const gain = audio.ctx.createGain();
+        const lowpass = audio.ctx.createBiquadFilter();
+        lowpass.type = 'lowpass';
+        lowpass.frequency.value = 420;
+        osc.type = 'sine';
+        osc.frequency.value = 72;
+        osc2.type = 'triangle';
+        osc2.frequency.value = 144;
+        gain.gain.value = 0.0001;
+        osc.connect(gain); osc2.connect(gain); gain.connect(lowpass); lowpass.connect(audio.ambientGain);
+        osc.start(t); osc2.start(t);
+        audio.ambientGain.gain.linearRampToValueAtTime(0.08, t + 2.8);
+      }
+
+      function playImpactSound(type) {
+        if (!audio.ctx) return;
+        const t = audio.ctx.currentTime;
+        const osc = audio.ctx.createOscillator();
+        const gain = audio.ctx.createGain();
+        const filter = audio.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        osc.connect(filter); filter.connect(gain); gain.connect(audio.master);
+
+        if (type === 'wood') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(180, t);
+          osc.frequency.exponentialRampToValueAtTime(95, t + 0.12);
+          filter.frequency.value = 520;
+          gain.gain.setValueAtTime(0.0001, t);
+          gain.gain.exponentialRampToValueAtTime(0.2, t + 0.01);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+        } else if (type === 'stone') {
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(240, t);
+          osc.frequency.exponentialRampToValueAtTime(120, t + 0.08);
+          filter.frequency.value = 940;
+          gain.gain.setValueAtTime(0.0001, t);
+          gain.gain.exponentialRampToValueAtTime(0.13, t + 0.01);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+          playNoiseBurst(0.1, 1400);
+        } else {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(460, t);
+          osc.frequency.exponentialRampToValueAtTime(220, t + 0.1);
+          filter.frequency.value = 1800;
+          gain.gain.setValueAtTime(0.0001, t);
+          gain.gain.exponentialRampToValueAtTime(0.18, t + 0.01);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+          const ring = audio.ctx.createOscillator();
+          const ringGain = audio.ctx.createGain();
+          ring.type = 'sine'; ring.frequency.value = 840;
+          ring.connect(ringGain); ringGain.connect(audio.master);
+          ringGain.gain.setValueAtTime(0.0001, t);
+          ringGain.gain.exponentialRampToValueAtTime(0.08, t + 0.01);
+          ringGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.17);
+          ring.start(t); ring.stop(t + 0.2);
+        }
+        osc.start(t);
+        osc.stop(t + 0.24);
+      }
+
+      function playCollectSound(type) {
+        if (!audio.ctx) return;
+        const t = audio.ctx.currentTime;
+        const osc = audio.ctx.createOscillator();
+        const gain = audio.ctx.createGain();
+        osc.type = type === 'metal' ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(type === 'wood' ? 420 : type === 'stone' ? 350 : 620, t);
+        osc.frequency.linearRampToValueAtTime(type === 'wood' ? 620 : type === 'stone' ? 520 : 820, t + 0.12);
+        osc.connect(gain); gain.connect(audio.master);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(0.12, t + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+        osc.start(t);
+        osc.stop(t + 0.25);
+      }
+
+      function playMissSound() {
+        if (!audio.ctx) return;
+        const t = audio.ctx.currentTime;
+        const osc = audio.ctx.createOscillator();
+        const gain = audio.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = 110;
+        osc.connect(gain); gain.connect(audio.master);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(0.05, t + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
+        osc.start(t);
+        osc.stop(t + 0.12);
+      }
+
+      function playNoiseBurst(duration = 0.12, filterFreq = 1600) {
+        if (!audio.ctx || !audio.noiseBuffer) return;
+        const source = audio.ctx.createBufferSource();
+        source.buffer = audio.noiseBuffer;
+        const filter = audio.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = filterFreq;
+        const gain = audio.ctx.createGain();
+        source.connect(filter); filter.connect(gain); gain.connect(audio.master);
+        const t = audio.ctx.currentTime;
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(0.03, t + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+        source.start(t);
+        source.stop(t + duration);
+      }
+
+      function createNoiseBuffer(ctx) {
+        const buffer = ctx.createBuffer(1, ctx.sampleRate * 0.35, ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < data.length; i++) {
+          data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+        }
+        return buffer;
+      }
+
+      function createCollectionOrb(worldPoint, type, amount) {
+        const badge = type === 'wood' ? ui.woodBadge : type === 'stone' ? ui.stoneBadge : type === 'metal' ? ui.metalBadge : type === 'herb' ? ui.herbBadge : ui.crystalBadge;
+        const badgeRect = badge.getBoundingClientRect();
+        screenVec.copy(worldPoint).project(camera);
+        const startX = (screenVec.x * 0.5 + 0.5) * window.innerWidth;
+        const startY = (-screenVec.y * 0.5 + 0.5) * window.innerHeight;
+        const endX = badgeRect.left + badgeRect.width / 2;
+        const endY = badgeRect.top + badgeRect.height / 2;
+
+        const orb = document.createElement('div');
+        orb.className = 'collectOrb';
+        orb.style.left = `${startX}px`;
+        orb.style.top = `${startY}px`;
+        orb.style.color = type === 'wood' ? 'var(--wood)' : type === 'stone' ? 'var(--stone)' : type === 'metal' ? 'var(--metal)' : type === 'herb' ? '#86ff9d' : '#b3bcff';
+        orb.style.background = 'currentColor';
+        document.body.appendChild(orb);
+
+        const label = document.createElement('div');
+        label.className = 'toast';
+        label.textContent = `+${amount} ${resourceDefs[type]?.rewardLabel || type}`;
+        ui.toastLayer.appendChild(label);
+
+        const start = performance.now();
+        const duration = 650;
+        function step(now) {
+          const p = Math.min(1, (now - start) / duration);
+          const ease = 1 - Math.pow(1 - p, 3);
+          const arc = Math.sin(p * Math.PI) * 70;
+          orb.style.left = `${startX + (endX - startX) * ease}px`;
+          orb.style.top = `${startY + (endY - startY) * ease - arc}px`;
+          orb.style.opacity = `${1 - p * 0.35}`;
+          orb.style.transform = `scale(${1 - p * 0.2})`;
+          if (p < 1) {
+            requestAnimationFrame(step);
+          } else {
+            orb.remove();
+            badge.animate([
+              { transform: 'scale(1)', filter: 'brightness(1)' },
+              { transform: 'scale(1.08)', filter: 'brightness(1.25)' },
+              { transform: 'scale(1)', filter: 'brightness(1)' }
+            ], { duration: 260, easing: 'ease-out' });
+          }
+        }
+        requestAnimationFrame(step);
+        setTimeout(() => label.remove(), 2100);
+      }
+
+      function showToast(message) {
+        const toast = document.createElement('div');
+        toast.className = 'toast';
+        toast.textContent = message;
+        ui.toastLayer.appendChild(toast);
+        setTimeout(() => toast.remove(), 2200);
+      }
+
+      function queueSave() {
+        state.saveDebounce = 0.6;
+      }
+
+      function saveProgress() {
+        try {
+          localStorage.setItem('axe-prime-progress', JSON.stringify({
+            resources: state.resources,
+            cuts: state.cuts,
+            craftedAxes: state.craftedAxes,
+            equippedAxe: state.equippedAxe,
+            dayClock: state.dayClock,
+          }));
+        } catch (e) {
+          // silencioso para evitar ruído no console
+        }
+      }
+
+      function restoreProgress() {
+        try {
+          const raw = localStorage.getItem('axe-prime-progress');
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (parsed?.resources) Object.assign(state.resources, parsed.resources);
+          if (typeof parsed?.cuts === 'number') state.cuts = parsed.cuts;
+          if (parsed?.craftedAxes) Object.assign(state.craftedAxes, parsed.craftedAxes);
+          if (typeof parsed?.dayClock === 'number') state.dayClock = ((parsed.dayClock % 1) + 1) % 1;
+          if (typeof parsed?.equippedAxe === 'string' && state.craftedAxes[parsed.equippedAxe]) state.equippedAxe = parsed.equippedAxe;
+        } catch (e) {
+          // ignora estado corrompido
+        }
+      }
+
+      function makeCanvasTextureURL(width, height, draw) {
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        draw(ctx, width, height);
+        return canvas.toDataURL('image/png');
+      }
+
+      function createSolidTexture(color) {
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 8;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, 8, 8);
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+
+      function loadTextureWithFallback(loader, url, fallback) {
+        return new Promise((resolve) => {
+          loader.load(url, (texture) => {
+            texture.colorSpace = THREE.SRGBColorSpace;
+            resolve(texture);
+          }, undefined, () => resolve(fallback));
+        });
+      }
+
+      function createCloudTexture() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 256;
+        canvas.height = 128;
+        const ctx = canvas.getContext('2d');
+        const grad = ctx.createRadialGradient(72, 52, 12, 120, 64, 120);
+        grad.addColorStop(0, 'rgba(255,255,255,0.92)');
+        grad.addColorStop(0.42, 'rgba(255,255,255,0.52)');
+        grad.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        for (let i = 0; i < 6; i++) {
+          ctx.beginPath();
+          ctx.fillStyle = `rgba(255,255,255,${0.18 + Math.random() * 0.18})`;
+          const x = 50 + i * 28 + Math.random() * 16;
+          const y = 54 + Math.random() * 16;
+          ctx.ellipse(x, y, 24 + Math.random() * 20, 16 + Math.random() * 12, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.colorSpace = THREE.SRGBColorSpace;
+        return texture;
+      }
+    })();
+  </script>
+</body>
+</html>
